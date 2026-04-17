@@ -1,0 +1,2271 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>淨淨 數據中心</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --teal:#0D9488;--teal-lt:#F0FDFA;--teal-mid:#CCFBF1;
+  --amber:#D97706;--amber-lt:#FFFBEB;--amber-mid:#FDE68A;
+  --red:#DC2626;--red-lt:#FEF2F2;--red-mid:#FECACA;
+  --blue:#2563EB;--blue-lt:#EFF6FF;--blue-mid:#DBEAFE;
+  --green:#059669;--green-lt:#ECFDF5;--green-mid:#D1FAE5;
+  --purple:#7C3AED;--purple-lt:#F5F3FF;--purple-mid:#EDE9FE;
+  --orange:#EA580C;--orange-lt:#FFF7ED;--orange-mid:#FED7AA;
+  --gray:#64748B;--gray-lt:#F8FAFC;--gray-md:#E2E8F0;--gray-dk:#CBD5E1;
+  --text:#0F172A;--text2:#475569;--text3:#94A3B8;
+  --bg:#F1F5F9;--card:#FFFFFF;--border:#E2E8F0;
+  --shadow:0 1px 3px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.04);
+  --shadow-md:0 4px 16px rgba(0,0,0,.1);
+  --radius:12px;--radius-sm:8px;--radius-xs:5px;
+}
+body{font-family:'Noto Sans TC',sans-serif;background:var(--bg);color:var(--text);font-size:14px;min-height:100vh;}
+button{font-family:inherit;}
+
+/* ── Layout ── */
+.app{display:flex;min-height:100vh;}
+.sidebar{width:220px;background:var(--card);border-right:1px solid var(--border);display:flex;flex-direction:column;position:fixed;top:0;left:0;bottom:0;z-index:200;transition:transform .25s ease;box-shadow:var(--shadow);}
+.sb-logo{padding:18px 18px 14px;border-bottom:1px solid var(--border);}
+.sb-brand{font-size:14px;font-weight:900;color:var(--teal);}
+.sb-sub{font-size:10px;color:var(--text3);margin-top:2px;}
+.sb-nav{flex:1;padding:10px 8px;overflow-y:auto;}
+.sb-sec{font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;padding:10px 10px 4px;}
+.ni{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:var(--radius-sm);cursor:pointer;color:var(--text2);font-size:13px;font-weight:500;transition:all .12s;border:none;background:none;width:100%;text-align:left;}
+.ni:hover{background:var(--gray-lt);color:var(--text);}
+.ni.active{background:var(--teal-lt);color:var(--teal);font-weight:700;}
+.ni-icon{width:17px;text-align:center;font-size:13px;}
+.sb-div{height:1px;background:var(--border);margin:5px 8px;}
+.sb-foot{padding:10px 8px;border-top:1px solid var(--border);}
+.status-box{background:var(--gray-lt);border-radius:var(--radius-sm);padding:8px 10px;}
+.ds-lbl{font-size:10px;color:var(--text3);}
+.ds-val{font-size:11px;font-weight:700;color:var(--teal);margin-top:2px;}
+
+.main{margin-left:220px;flex:1;display:flex;flex-direction:column;}
+.topbar{padding:12px 22px;background:var(--card);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;box-shadow:var(--shadow);}
+.topbar-l{display:flex;align-items:center;gap:10px;}
+.menu-btn{display:none;background:none;border:none;cursor:pointer;padding:4px;color:var(--text2);}
+.pg-title{font-size:15px;font-weight:800;}
+.pg-sub{font-size:11px;color:var(--text3);margin-top:1px;}
+.spill{font-size:11px;font-weight:700;padding:4px 11px;border-radius:20px;}
+.sp-ok{background:var(--green-mid);color:var(--green);}
+.sp-warn{background:var(--amber-mid);color:var(--amber);}
+.content{padding:22px;flex:1;}
+
+/* ── Panel ── */
+.panel{display:none;}.panel.active{display:block;animation:fadeIn .18s ease;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:translateY(0);}}
+
+/* ── Grids ── */
+.g5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:18px;}
+.g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:18px;}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:18px;}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:18px;}
+.g-73{display:grid;grid-template-columns:3fr 2fr;gap:14px;margin-bottom:18px;}
+
+/* ── KPI ── */
+.kpi{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;box-shadow:var(--shadow);position:relative;overflow:hidden;}
+.kpi::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--kpi-color,var(--gray-md));}
+.kpi-lbl{font-size:10px;color:var(--text3);font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px;}
+.kpi-val{font-size:22px;font-weight:900;line-height:1;margin-bottom:3px;}
+.kpi-sub{font-size:11px;color:var(--text2);}
+.kpi-delta{display:inline-flex;align-items:center;gap:2px;font-size:10px;font-weight:700;padding:2px 6px;border-radius:10px;margin-top:5px;}
+.d-up{background:var(--green-mid);color:var(--green);}
+.d-dn{background:var(--red-mid);color:var(--red);}
+.d-flat{background:var(--gray-md);color:var(--gray);}
+.prog{background:var(--gray-md);border-radius:2px;height:4px;margin-top:7px;overflow:hidden;}
+.prog-bar{height:100%;border-radius:2px;transition:width .4s;}
+
+/* ── Card ── */
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow);margin-bottom:14px;}
+.card-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
+.card-ttl{font-size:13px;font-weight:700;}
+.card-meta{font-size:11px;color:var(--text3);}
+.sec-lbl{font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin:0 0 8px;}
+.divider{border:none;border-top:1px solid var(--border);margin:12px 0;}
+
+/* ── Tabs ── */
+.tabs{display:flex;gap:3px;background:var(--gray-lt);border-radius:var(--radius-sm);padding:3px;margin-bottom:18px;border:1px solid var(--border);}
+.tab{flex:1;padding:7px 12px;border-radius:var(--radius-xs);font-size:12px;font-weight:600;cursor:pointer;border:none;background:none;color:var(--text2);transition:all .12s;text-align:center;white-space:nowrap;}
+.tab.active{background:var(--card);color:var(--teal);box-shadow:var(--shadow);}
+.tab:hover:not(.active){color:var(--text);}
+.tab-panel{display:none;}.tab-panel.active{display:block;}
+
+/* ── Table ── */
+.tbl{width:100%;border-collapse:collapse;font-size:12px;}
+.tbl th{padding:8px 12px;font-size:10px;color:var(--text3);font-weight:700;text-transform:uppercase;letter-spacing:.05em;border-bottom:1px solid var(--border);text-align:left;background:var(--gray-lt);white-space:nowrap;}
+.tbl td{padding:9px 12px;border-bottom:1px solid var(--border);vertical-align:middle;}
+.tbl tr:last-child td{border-bottom:none;}
+.tbl tbody tr:hover td{background:var(--gray-lt);}
+.tbl td.r{text-align:right;font-variant-numeric:tabular-nums;}
+.tbl td.nm{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.tbl td.good{color:var(--green);font-weight:700;}
+.tbl td.warn{color:var(--amber);font-weight:700;}
+.tbl td.bad{color:var(--red);font-weight:700;}
+.tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;}
+
+/* ── Platform badges ── */
+.plt{display:inline-flex;align-items:center;font-size:10px;padding:2px 7px;border-radius:8px;font-weight:700;white-space:nowrap;}
+.plt-shopee{background:#FF5722;color:#fff;}
+.plt-momo{background:#E91E63;color:#fff;}
+.plt-web{background:var(--blue-mid);color:var(--blue);}
+
+/* ── Tag ── */
+.tag{display:inline-flex;align-items:center;font-size:10px;padding:2px 7px;border-radius:10px;font-weight:700;white-space:nowrap;}
+.tag-teal{background:var(--teal-mid);color:var(--teal);}
+.tag-green{background:var(--green-mid);color:var(--green);}
+.tag-amber{background:var(--amber-mid);color:var(--amber);}
+.tag-red{background:var(--red-mid);color:var(--red);}
+.tag-blue{background:var(--blue-mid);color:var(--blue);}
+.tag-gray{background:var(--gray-md);color:var(--gray);}
+.tag-purple{background:var(--purple-mid);color:var(--purple);}
+.tag-orange{background:var(--orange-mid);color:var(--orange);}
+
+/* ── Analysis box ── */
+.analysis-box{background:linear-gradient(135deg,var(--teal-lt) 0%,var(--blue-lt) 100%);border:1px solid var(--teal-mid);border-radius:var(--radius);padding:14px 18px;margin-bottom:14px;}
+.ab-ttl{font-size:13px;font-weight:700;color:var(--teal);margin-bottom:10px;}
+.ab-items{display:flex;flex-direction:column;gap:8px;}
+.ab-item{display:flex;gap:8px;align-items:flex-start;}
+.ab-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;margin-top:5px;}
+.ab-text{font-size:12px;color:var(--text2);line-height:1.65;}
+
+/* ── Insight ── */
+.ins{border-radius:var(--radius-sm);padding:11px 14px;font-size:12px;line-height:1.7;margin-bottom:10px;border-left:3px solid;}
+.ins-ok{background:var(--green-lt);border-color:var(--green);color:#064E3B;}
+.ins-warn{background:var(--amber-lt);border-color:var(--amber);color:#78350F;}
+.ins-info{background:var(--blue-lt);border-color:var(--blue);color:#1E3A8A;}
+.ins-red{background:var(--red-lt);border-color:var(--red);color:#7F1D1D;}
+.ins-teal{background:var(--teal-lt);border-color:var(--teal);color:#134E4A;}
+
+/* ── Progress achieve ── */
+.achieve-bar{background:var(--gray-md);border-radius:3px;height:6px;overflow:hidden;margin-top:4px;}
+.achieve-fill{height:100%;border-radius:3px;}
+
+/* ── Target row ── */
+.target-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border);}
+.target-row:last-child{border-bottom:none;}
+.target-platform{width:60px;flex-shrink:0;}
+.target-bar-bg{flex:1;background:var(--gray-md);border-radius:3px;height:16px;overflow:hidden;position:relative;}
+.target-bar-fill{height:100%;border-radius:3px;position:absolute;left:0;}
+.target-bar-target{position:absolute;right:0;top:0;bottom:0;border-right:2px dashed rgba(0,0,0,.2);}
+.target-val{width:120px;text-align:right;flex-shrink:0;font-size:12px;}
+
+/* ── Upload ── */
+.upload-zone{border:2px dashed var(--border);border-radius:var(--radius);padding:18px;text-align:center;cursor:pointer;transition:all .15s;background:var(--gray-lt);}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--teal);background:var(--teal-lt);}
+.uz-icon{font-size:22px;margin-bottom:5px;}
+.uz-title{font-size:13px;font-weight:600;color:var(--text);margin-bottom:3px;}
+.uz-hint{font-size:11px;color:var(--text3);}
+.uz-st{font-size:11px;margin-top:6px;min-height:16px;}
+.import-group{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);margin-bottom:14px;}
+.import-group-title{font-size:13px;font-weight:700;margin-bottom:12px;display:flex;align-items:center;gap:8px;}
+.import-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+
+/* ── DOW ── */
+.dow-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-bottom:16px;}
+.dow-cell{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 6px;text-align:center;box-shadow:var(--shadow);}
+.dow-cell.today{border-color:var(--teal);background:var(--teal-lt);}
+.dow-lbl{font-size:10px;color:var(--text3);font-weight:600;margin-bottom:4px;}
+.dow-cell.today .dow-lbl{color:var(--teal);}
+.dow-roas{font-size:16px;font-weight:900;}
+.dow-n{font-size:9px;color:var(--text3);margin-top:2px;}
+.dow-bar-bg{background:var(--gray-md);border-radius:2px;height:3px;margin-top:5px;overflow:hidden;}
+.dow-bar-fill{height:100%;border-radius:2px;}
+
+/* ── Calendar ── */
+.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;}
+.cal-hd{text-align:center;font-size:10px;font-weight:700;color:var(--text3);padding:5px 0;}
+.cal-cell{border:1px solid var(--border);border-radius:var(--radius-xs);padding:6px 5px;min-height:72px;cursor:pointer;transition:all .12s;background:var(--card);}
+.cal-cell:hover{border-color:var(--teal);background:var(--teal-lt);}
+.cal-cell.empty{border-color:transparent;background:none;pointer-events:none;}
+.cal-cell.is-today{border-color:var(--teal);box-shadow:0 0 0 2px var(--teal-mid);}
+.cal-cell.is-past{background:var(--gray-lt);}
+.cal-cell.has-ev{border-color:var(--teal-mid);}
+.cal-day{font-size:10px;font-weight:700;color:var(--text3);margin-bottom:2px;}
+.cal-cell.is-today .cal-day{color:var(--teal);}
+.cal-ev-tag{font-size:8px;font-weight:700;color:var(--teal);background:var(--teal-mid);padding:1px 3px;border-radius:2px;display:inline-block;margin-bottom:2px;}
+.cal-bars{margin-top:3px;}
+.cal-bar{height:3px;border-radius:2px;margin-bottom:2px;}
+.cal-amt{font-size:9px;font-weight:700;margin-top:2px;}
+.cal-roas{font-size:8px;color:var(--text3);}
+
+/* ── Pop ── */
+.pop{position:fixed;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;box-shadow:var(--shadow-md);z-index:300;width:260px;display:none;}
+.pop.show{display:block;}
+.pop-close{position:absolute;top:8px;right:10px;background:none;border:none;color:var(--text3);cursor:pointer;font-size:16px;}
+
+/* ── Form ── */
+.field-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px;}
+.fl label{display:block;font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px;}
+.fl input{width:100%;height:34px;background:var(--gray-lt);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-size:12px;padding:0 10px;font-family:inherit;transition:border-color .12s;}
+.fl input:focus{outline:none;border-color:var(--teal);background:#fff;}
+.fl input::placeholder{color:var(--text3);}
+.btn{padding:8px 18px;border:none;border-radius:var(--radius-sm);font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;transition:all .12s;}
+.btn-p{background:var(--teal);color:#fff;}.btn-p:hover{background:#0F766E;}
+.btn-danger{background:var(--red-lt);color:var(--red);border:1px solid var(--red-mid);}.btn-danger:hover{background:var(--red-mid);}
+.save-msg{font-size:11px;color:var(--teal);font-weight:600;}
+
+/* ── Bday ── */
+.bday-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;margin-bottom:14px;}
+.bday-c{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-sm);padding:9px 6px;text-align:center;box-shadow:var(--shadow);}
+.bday-c.this-m{border-color:var(--teal);background:var(--teal-lt);}
+.bday-c.next-m{border-color:var(--amber);background:var(--amber-lt);}
+.bday-mo{font-size:10px;color:var(--text3);margin-bottom:3px;}
+.bday-n{font-size:17px;font-weight:900;}
+.bday-c.this-m .bday-n{color:var(--teal);}
+.bday-c.next-m .bday-n{color:var(--amber);}
+
+::-webkit-scrollbar{width:4px;height:4px;}
+::-webkit-scrollbar-thumb{background:var(--gray-dk);border-radius:2px;}
+
+/* ── MOBILE ── */
+.bottom-nav{display:none;position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--border);z-index:200;padding-bottom:env(safe-area-inset-bottom);}
+.bn-inner{display:flex;justify-content:space-around;padding:5px 0;}
+.bn-item{display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 8px;cursor:pointer;border:none;background:none;color:var(--text3);font-size:10px;font-family:inherit;font-weight:500;min-width:50px;transition:color .12s;}
+.bn-item.active{color:var(--teal);}
+.bn-icon{font-size:17px;line-height:1;}
+
+@media(max-width:768px){
+  .sidebar{transform:translateX(-100%);}
+  .sidebar.open{transform:translateX(0);box-shadow:var(--shadow-md);}
+  .main{margin-left:0;}
+  .topbar{padding:10px 14px;}
+  .menu-btn{display:flex;align-items:center;justify-content:center;width:30px;height:30px;}
+  .bottom-nav{display:block;}
+  .content{padding:12px 12px 82px;}
+  .g5,.g4{grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px;}
+  .g3{grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px;}
+  .g2,.g-73{grid-template-columns:1fr;gap:10px;margin-bottom:12px;}
+  .kpi{padding:11px 12px;}.kpi-val{font-size:19px;}
+  .card{padding:13px;margin-bottom:10px;}
+  .dow-grid{grid-template-columns:repeat(4,1fr);gap:4px;}
+  .bday-grid{grid-template-columns:repeat(3,1fr);}
+  .tabs{flex-wrap:nowrap;overflow-x:auto;gap:2px;}
+  .tab{font-size:11px;padding:6px 10px;}
+  .field-grid{grid-template-columns:1fr 1fr;}
+  .import-grid{grid-template-columns:1fr;}
+  .cal-cell{min-height:58px;}
+  .cal-roas{display:none;}
+}
+@media(max-width:480px){
+  .g5,.g4,.g3{grid-template-columns:repeat(2,1fr);}
+  .field-grid{grid-template-columns:1fr;}
+  .bday-grid{grid-template-columns:repeat(3,1fr);}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- Sidebar -->
+<aside class="sidebar" id="sidebar">
+  <div class="sb-logo">
+    <div class="sb-brand">淨淨 Clean Clean</div>
+    <div class="sb-sub">蝦皮廣告數據中心</div>
+  </div>
+  <nav class="sb-nav">
+    <div class="sb-sec">日常監控</div>
+    <button class="ni active" onclick="sw('overview',this)"><span class="ni-icon">📊</span>本週總覽</button>
+    <button class="ni" onclick="sw('budget',this)"><span class="ni-icon">📅</span>廣告預算日曆</button>
+    <div class="sb-sec">報表分析</div>
+    <button class="ni" onclick="sw('revenue',this)"><span class="ni-icon">💰</span>蝦皮業績報表</button>
+    <button class="ni" onclick="sw('ad-report',this)"><span class="ni-icon">🎯</span>廣告成效報表</button>
+    <button class="ni" onclick="sw('products',this)"><span class="ni-icon">📦</span>商品廣告表現</button>
+    <div class="sb-sec">會員 & 溝通</div>
+    <button class="ni" onclick="sw('member',this)"><span class="ni-icon">👥</span>會員數據</button>
+    <button class="ni" onclick="sw('broadcast',this)"><span class="ni-icon">📣</span>聊聊廣播</button>
+    <div class="sb-sec">品牌工具</div>
+    <button class="ni" onclick="sw('advisor',this)"><span class="ni-icon">🧠</span>AI 行銷顧問</button>
+    <div class="sb-div"></div>
+    <button class="ni" onclick="sw('import',this)"><span class="ni-icon">📥</span>匯入數據</button>
+  </nav>
+  <div class="sb-foot">
+    <div class="status-box">
+      <div class="ds-lbl">今日數據狀態</div>
+      <div class="ds-val" id="sb-status">尚未匯入</div>
+    </div>
+  </div>
+</aside>
+
+<div id="overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.3);z-index:150;" onclick="closeSB()"></div>
+
+<!-- Main -->
+<div class="main">
+  <header class="topbar">
+    <div class="topbar-l">
+      <button class="menu-btn" onclick="toggleSB()">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+      <div><div class="pg-title" id="pg-title">今日總覽</div><div class="pg-sub" id="pg-sub"></div></div>
+    </div>
+    <span class="spill sp-warn" id="top-pill">尚未匯入</span>
+  </header>
+
+  <div class="content">
+
+    <!-- ══ 本週總覽 ══ -->
+    <div id="p-overview" class="panel active">
+      <div class="g4" id="kpi-today"></div>
+      <div class="g2" style="margin-bottom:0;">
+        <div>
+          <div class="sec-lbl">本週執行建議</div>
+          <div id="advice-box"></div>
+        </div>
+        <div>
+          <div class="sec-lbl">本週重點活動 & 競品觀察</div>
+          <div class="card" style="padding:13px;">
+            <div id="week-events-card"></div>
+            <div style="height:1px;background:var(--border);margin:10px 0;"></div>
+            <div class="sec-lbl" style="margin-bottom:6px;">競品觀察（手動記錄）</div>
+            <div style="display:flex;gap:6px;margin-bottom:6px;">
+              <input id="comp-input" placeholder="記錄競品動態、活動、定價…" style="flex:1;height:32px;border:1px solid var(--border);border-radius:var(--radius-sm);padding:0 8px;font-size:12px;font-family:inherit;background:var(--gray-lt);">
+              <button class="btn btn-p" style="padding:0 12px;height:32px;" onclick="addComp()">+記錄</button>
+            </div>
+            <div id="comp-list" style="max-height:120px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;"></div>
+          </div>
+        </div>
+      </div>
+      <div class="g-73" style="margin-top:14px;">
+        <div>
+          <div class="sec-lbl">蝦皮商品廣告星期別基準（3月+4月實績）</div>
+          <div class="dow-grid" id="dow-grid"></div>
+          <div class="sec-lbl" style="margin-top:4px;">商品廣告各品項（今日）</div>
+          <div class="card" style="padding:0;overflow:hidden;">
+            <div class="tbl-wrap"><table class="tbl">
+              <thead><tr><th>商品</th><th class="r">花費</th><th class="r">銷售</th><th class="r">ROAS</th><th class="r">轉換</th><th>評估</th></tr></thead>
+              <tbody id="prod-tbody"><tr><td colspan="6" style="text-align:center;color:var(--text3);padding:18px;">請匯入今日廣告 CSV</td></tr></tbody>
+            </table></div>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div>
+            <div class="sec-lbl">蝦皮廣告分配</div>
+            <div class="card" style="padding:12px;"><div style="height:150px;position:relative;"><canvas id="c-split"></canvas></div></div>
+          </div>
+          <div>
+            <div class="sec-lbl">賣場廣告今日</div>
+            <div class="card" style="padding:11px 13px;" id="store-card"><div style="font-size:11px;color:var(--text3);">匯入賣場廣告 CSV 後顯示</div></div>
+          </div>
+          <div>
+            <div class="sec-lbl">活動倒數</div>
+            <div class="card" style="padding:11px 13px;text-align:center;" id="cd-card"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ 廣告預算日曆 ══ -->
+    <div id="p-budget" class="panel">
+      <div class="g4" id="budget-kpi"></div>
+
+      <!-- 廣告比例 -->
+      <div class="g2" style="margin-bottom:0;">
+        <div>
+          <div class="sec-lbl">商品 vs 賣場廣告比例（4月計畫）</div>
+          <div class="card" style="padding:12px;display:flex;gap:12px;align-items:center;">
+            <div style="width:140px;height:140px;flex-shrink:0;position:relative;">
+              <canvas id="c-budget-split"></canvas>
+              <div id="budget-split-center" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;"></div>
+            </div>
+            <div id="budget-split-legend" style="flex:1;"></div>
+          </div>
+        </div>
+        <div>
+          <div class="sec-lbl">4月 ROAS 走勢</div>
+          <div class="card" style="padding:12px;"><div style="height:140px;"><canvas id="c-cal-mini"></canvas></div></div>
+        </div>
+      </div>
+
+      <!-- 商品廣告各品項 -->
+      <div class="sec-lbl" style="margin-top:14px;">商品廣告各品項・日預算分配</div>
+      <div class="card" style="padding:14px;">
+        <div id="prod-budget-header" style="font-size:11px;color:var(--text3);margin-bottom:10px;"></div>
+        <div id="prod-budget-table"></div>
+      </div>
+
+      <!-- 月曆 -->
+      <div class="sec-lbl" style="margin-top:14px;">4月每日廣告預算</div>
+      <div class="card" style="padding:14px;">
+        <div style="display:flex;gap:12px;font-size:11px;color:var(--text3);margin-bottom:10px;flex-wrap:wrap;">
+          <span><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--teal);margin-right:4px;vertical-align:middle;"></span>商品（實際）</span>
+          <span><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--teal-mid);margin-right:4px;vertical-align:middle;"></span>商品（計畫）</span>
+          <span><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--blue-mid);margin-right:4px;vertical-align:middle;"></span>賣場</span>
+        </div>
+        <div style="overflow-x:auto;"><div style="min-width:380px;">
+          <div class="cal-grid" id="cal-hdr"></div>
+          <div style="height:4px;"></div>
+          <div class="cal-grid" id="cal-grid"></div>
+        </div></div>
+      </div>
+      <div class="pop" id="cal-pop"><button class="pop-close" onclick="closePop()">×</button><div id="pop-content"></div></div>
+    </div>
+
+    <!-- ══ 蝦皮業績報表 ══ -->
+    <div id="p-revenue" class="panel">
+      <div class="tabs" id="rev-tabs">
+        <button class="tab active" onclick="swTab('rev','annual',this)">年報</button>
+        <button class="tab" onclick="swTab('rev','quarter',this)">季報</button>
+        <button class="tab" onclick="swTab('rev','monthly',this)">月報</button>
+        <button class="tab" onclick="swTab('rev','weekly',this)">週報</button>
+      </div>
+
+      <!-- 年報 -->
+      <div class="tab-panel active" id="rev-annual">
+        <div class="ins ins-info">資料範圍：2026年 1-4月蝦皮廣告業績，數據來源：廣告成效表 Excel</div>
+        <div class="g4" id="rev-annual-kpi"></div>
+        <div class="g2">
+          <div>
+            <div class="sec-lbl">月度業績 vs 目標 vs 2025同期</div>
+            <div class="card"><div style="height:190px;"><canvas id="c-rev-monthly"></canvas></div></div>
+          </div>
+          <div>
+            <div class="sec-lbl">2026 vs 2025 YOY 對比</div>
+            <div class="card"><div style="height:190px;"><canvas id="c-rev-yoy"></canvas></div></div>
+          </div>
+        </div>
+        <div class="sec-lbl">逐月目標達成進度</div>
+        <div class="card" style="padding:14px;margin-bottom:14px;" id="rev-target-card"></div>
+        <div class="sec-lbl">年報分析與建議</div>
+        <div id="rev-annual-analysis"></div>
+        <div class="sec-lbl">逐月明細</div>
+        <div class="card" style="padding:0;overflow:hidden;"><div class="tbl-wrap"><table class="tbl">
+          <thead><tr><th>月份</th><th class="r">蝦皮業績</th><th class="r">目標</th><th class="r">達成率</th><th class="r">廣告花費</th><th class="r">廣告ROAS</th><th class="r">YOY</th></tr></thead>
+          <tbody id="rev-annual-tbody"></tbody>
+        </table></div></div>
+      </div>
+
+      <!-- 季報 -->
+      <div class="tab-panel" id="rev-quarter">
+        <div class="g4" id="rev-quarter-kpi"></div>
+        <div class="g2">
+          <div>
+            <div class="sec-lbl">Q1 vs Q2 蝦皮業績逐月</div>
+            <div class="card"><div style="height:190px;"><canvas id="c-rev-q-bar"></canvas></div></div>
+          </div>
+          <div>
+            <div class="sec-lbl">2026 vs 2025 季比</div>
+            <div class="card"><div style="height:190px;"><canvas id="c-rev-q-yoy"></canvas></div></div>
+          </div>
+        </div>
+        <div class="sec-lbl">季報分析與建議</div>
+        <div id="rev-quarter-analysis"></div>
+      </div>
+
+      <!-- 月報 -->
+      <div class="tab-panel" id="rev-monthly">
+        <div style="display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap;">
+          <button class="btn" style="font-size:11px;padding:5px 12px;background:var(--gray-lt);color:var(--text2);" onclick="selectRevMonth('1月',this)">1月</button>
+          <button class="btn" style="font-size:11px;padding:5px 12px;background:var(--gray-lt);color:var(--text2);" onclick="selectRevMonth('2月',this)">2月</button>
+          <button class="btn" style="font-size:11px;padding:5px 12px;background:var(--gray-lt);color:var(--text2);" onclick="selectRevMonth('3月',this)">3月</button>
+          <button class="btn" style="font-size:11px;padding:5px 12px;background:var(--teal);color:#fff;" onclick="selectRevMonth('4月',this)">4月</button>
+        </div>
+        <div class="g4" id="rev-monthly-kpi"></div>
+        <div class="g2">
+          <div>
+            <div class="sec-lbl">日廣告業績走勢（商品 vs 賣場）</div>
+            <div class="card"><div style="height:190px;"><canvas id="c-rev-daily"></canvas></div></div>
+          </div>
+          <div>
+            <div class="sec-lbl">商品 vs 賣場銷售占比</div>
+            <div class="card"><div style="height:190px;"><canvas id="c-rev-pie"></canvas></div></div>
+          </div>
+        </div>
+        <div class="sec-lbl">月報分析與建議</div>
+        <div id="rev-monthly-analysis"></div>
+      </div>
+
+      <!-- 週報 -->
+      <div class="tab-panel" id="rev-weekly">
+        <div class="ins ins-info">蝦皮廣告業績：本週（4/9–4/15）vs 前週（4/1–4/8）</div>
+        <div class="g4" id="rev-weekly-kpi"></div>
+        <div class="g2">
+          <div>
+            <div class="sec-lbl">週內每日廣告銷售（商品+賣場）</div>
+            <div class="card"><div style="height:190px;"><canvas id="c-rev-week-daily"></canvas></div></div>
+          </div>
+          <div>
+            <div class="sec-lbl">週內每日商品廣告 ROAS</div>
+            <div class="card"><div style="height:190px;"><canvas id="c-rev-week-roas"></canvas></div></div>
+          </div>
+        </div>
+        <div class="sec-lbl">週報分析與建議</div>
+        <div id="rev-weekly-analysis"></div>
+      </div>
+    </div>
+
+    <!-- ══ 廣告成效報表 ══ -->
+    <div id="p-ad-report" class="panel">
+      <div class="tabs" id="ad-tabs">
+        <button class="tab active" onclick="swTab('ad','annual',this)">年報</button>
+        <button class="tab" onclick="swTab('ad','quarter',this)">季報</button>
+        <button class="tab" onclick="swTab('ad','monthly',this)">月報</button>
+        <button class="tab" onclick="swTab('ad','weekly',this)">週報</button>
+      </div>
+
+      <!-- 廣告年報 -->
+      <div class="tab-panel active" id="ad-annual">
+        <div class="g4" id="ad-annual-kpi"></div>
+        <div class="g2">
+          <div>
+            <div class="sec-lbl">商品 vs 賣場廣告 ROAS 月趨勢</div>
+            <div class="card"><div style="height:190px;"><canvas id="c-ad-roas-trend"></canvas></div></div>
+          </div>
+          <div>
+            <div class="sec-lbl">廣告花費拆分（商品 vs 賣場）</div>
+            <div class="card"><div style="height:190px;"><canvas id="c-ad-spend-sales"></canvas></div></div>
+          </div>
+        </div>
+        <div class="sec-lbl">廣告年報分析</div>
+        <div id="ad-annual-analysis"></div>
+        <div class="sec-lbl">各平台廣告明細</div>
+        <div class="card" style="padding:0;overflow:hidden;"><div class="tbl-wrap"><table class="tbl">
+          <thead><tr><th>月份</th><th>廣告類型</th><th class="r">廣告花費</th><th class="r">廣告銷售</th><th class="r">ROAS</th><th class="r">銷售占比</th></tr></thead>
+          <tbody id="ad-annual-tbody"></tbody>
+        </table></div></div>
+      </div>
+
+      <!-- 廣告季報 -->
+      <div class="tab-panel" id="ad-quarter">
+        <div class="g4" id="ad-quarter-kpi"></div>
+        <div class="g2">
+          <div>
+            <div class="sec-lbl">Q1 vs Q2 商品/賣場廣告 ROAS</div>
+            <div class="card"><div style="height:190px;"><canvas id="c-ad-q-roas"></canvas></div></div>
+          </div>
+          <div>
+            <div class="sec-lbl">Q1 廣告花費結構（商品 vs 賣場）</div>
+            <div class="card"><div style="height:190px;"><canvas id="c-ad-q-spend"></canvas></div></div>
+          </div>
+        </div>
+        <div class="sec-lbl">廣告季報分析</div>
+        <div id="ad-quarter-analysis"></div>
+      </div>
+
+      <!-- 廣告月報 -->
+      <div class="tab-panel" id="ad-monthly">
+        <div style="display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap;">
+          <button class="btn" style="font-size:11px;padding:5px 12px;background:var(--gray-lt);color:var(--text2);" onclick="selectAdMonth('3月',this)">3月</button>
+          <button class="btn" style="font-size:11px;padding:5px 12px;background:var(--teal);color:#fff;" onclick="selectAdMonth('4月',this)">4月</button>
+        </div>
+        <div class="g4" id="ad-monthly-kpi"></div>
+        <div class="g2">
+          <div>
+            <div class="sec-lbl">蝦皮商品廣告日 ROAS</div>
+            <div class="card"><div style="height:190px;"><canvas id="c-ad-monthly-roas"></canvas></div></div>
+          </div>
+          <div>
+            <div class="sec-lbl">花費拆分（商品/賣場）</div>
+            <div class="card"><div style="height:190px;"><canvas id="c-ad-monthly-split"></canvas></div></div>
+          </div>
+        </div>
+        <div class="sec-lbl">廣告月報分析</div>
+        <div id="ad-monthly-analysis"></div>
+        <div class="sec-lbl">逐日明細</div>
+        <div class="card" style="padding:0;overflow:hidden;max-height:360px;overflow-y:auto;"><table class="tbl" style="min-width:400px;">
+          <thead style="position:sticky;top:0;"><tr><th>日期</th><th>活動</th><th class="r">商品ROAS</th><th class="r">賣場ROAS</th><th class="r">花費</th></tr></thead>
+          <tbody id="ad-monthly-tbody"></tbody>
+        </table></div>
+      </div>
+
+      <!-- 廣告週報 -->
+      <div class="tab-panel" id="ad-weekly">
+        <div class="g4" id="ad-weekly-kpi"></div>
+        <div class="g2">
+          <div>
+            <div class="sec-lbl">週內每日 ROAS</div>
+            <div class="card"><div style="height:190px;"><canvas id="c-ad-week-roas"></canvas></div></div>
+          </div>
+          <div>
+            <div class="sec-lbl">花費 vs 銷售</div>
+            <div class="card"><div style="height:190px;"><canvas id="c-ad-week-bar"></canvas></div></div>
+          </div>
+        </div>
+        <div class="sec-lbl">廣告週報分析</div>
+        <div id="ad-weekly-analysis"></div>
+      </div>
+    </div>
+
+    <!-- ══ 商品表現 ══ -->
+    <div id="p-products" class="panel">
+      <div class="g2">
+        <div>
+          <div class="sec-lbl">🚀 加碼建議（今日 ROAS ≥ 6×）</div>
+          <div class="card" style="padding:0;overflow:hidden;"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>商品</th><th class="r">ROAS</th><th class="r">花費</th><th class="r">轉換</th></tr></thead><tbody id="boost-tbody"><tr><td colspan="4" style="text-align:center;color:var(--text3);padding:14px;">—</td></tr></tbody></table></div></div>
+        </div>
+        <div>
+          <div class="sec-lbl">⚠️ 暫停候選（零轉換且花費 &gt; $300）</div>
+          <div class="card" style="padding:0;overflow:hidden;"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>商品</th><th class="r">ROAS</th><th class="r">花費</th><th>原因</th></tr></thead><tbody id="pause-tbody"><tr><td colspan="4" style="text-align:center;color:var(--text3);padding:14px;">—</td></tr></tbody></table></div></div>
+        </div>
+      </div>
+      <div class="sec-lbl">所有商品廣告（今日）</div>
+      <div class="card" style="padding:0;overflow:hidden;"><div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>商品</th><th class="r">花費</th><th class="r">銷售</th><th class="r">ROAS</th><th class="r">轉換</th><th class="r">曝光</th><th>評估</th></tr></thead>
+        <tbody id="all-tbody"><tr><td colspan="7" style="text-align:center;color:var(--text3);padding:18px;">請匯入今日廣告數據</td></tr></tbody>
+      </table></div></div>
+    </div>
+
+    <!-- ══ 會員數據 ══ -->
+    <div id="p-member" class="panel">
+      <div class="tabs" id="mem-tabs">
+        <button class="tab active" onclick="swTab('mem','annual',this)">年度</button>
+        <button class="tab" onclick="swTab('mem','quarter',this)">季度</button>
+        <button class="tab" onclick="swTab('mem','monthly',this)">月度</button>
+      </div>
+
+      <!-- 年度 -->
+      <div class="tab-panel active" id="mem-annual">
+        <div class="g4" id="mem-annual-kpi"></div>
+        <div class="g2">
+          <div><div class="sec-lbl">會員數成長趨勢</div><div class="card"><div style="height:190px;"><canvas id="c-mem-growth"></canvas></div></div></div>
+          <div><div class="sec-lbl">會員 vs 非會員客單價</div><div class="card"><div style="height:190px;"><canvas id="c-mem-aov-annual"></canvas></div></div></div>
+        </div>
+        <div class="g2">
+          <div><div class="sec-lbl">會員銷售占比趨勢</div><div class="card"><div style="height:190px;"><canvas id="c-mem-pct"></canvas></div></div></div>
+          <div><div class="sec-lbl">回購率趨勢</div><div class="card"><div style="height:190px;"><canvas id="c-mem-repurchase"></canvas></div></div></div>
+        </div>
+        <div class="sec-lbl">生日會員分布</div>
+        <div class="bday-grid" id="bday-grid" style="margin-bottom:12px;"></div>
+        <div id="bday-action"></div>
+        <div class="g3">
+          <div><div class="sec-lbl">點數制度</div><div class="card" style="padding:13px;">
+            <div style="padding:7px 0;border-bottom:1px solid var(--border);"><div style="font-size:12px;font-weight:700;color:var(--teal);">75點 剋菌液 300ml</div><div style="font-size:11px;color:var(--text2);">消費$2,500・成本$180</div></div>
+            <div style="padding:7px 0;border-bottom:1px solid var(--border);"><div style="font-size:12px;font-weight:700;color:var(--blue);">100點 食器清潔皂</div><div style="font-size:11px;color:var(--text2);">消費$5,000・銀卡同步</div></div>
+            <div style="padding:7px 0;"><div style="font-size:12px;font-weight:700;color:var(--amber);">130點 洗衣精 800ml</div><div style="font-size:11px;color:var(--text2);">消費$8,000</div></div>
+          </div></div>
+          <div><div class="sec-lbl">可兌換快照</div><div class="card" style="padding:13px;" id="redeem-card"></div></div>
+          <div><div class="sec-lbl">會員等級</div><div class="card" style="padding:13px;">
+            <div style="padding:7px 0;border-bottom:1px solid var(--border);"><div style="font-size:12px;font-weight:700;">銅卡 ×1.0</div><div style="font-size:11px;color:var(--text2);">入會即達・$100=1點</div></div>
+            <div style="padding:7px 0;border-bottom:1px solid var(--border);"><div style="font-size:12px;font-weight:700;color:var(--amber);">銀卡 ×2.0</div><div style="font-size:11px;color:var(--text2);">累計$5,000・生日15點</div></div>
+            <div style="padding:7px 0;"><div style="font-size:12px;font-weight:700;color:#B45309;">金卡 ×3.0</div><div style="font-size:11px;color:var(--text2);">累計$10,000・生日20點</div></div>
+          </div></div>
+        </div>
+      </div>
+
+      <!-- 季度 -->
+      <div class="tab-panel" id="mem-quarter">
+        <div class="g4" id="mem-quarter-kpi"></div>
+        <div class="g2">
+          <div><div class="sec-lbl">季度新增會員</div><div class="card"><div style="height:190px;"><canvas id="c-mem-q-new"></canvas></div></div></div>
+          <div><div class="sec-lbl">季度客單價比較</div><div class="card"><div style="height:190px;"><canvas id="c-mem-q-aov"></canvas></div></div></div>
+        </div>
+        <div class="sec-lbl">季度明細</div>
+        <div class="card" style="padding:0;overflow:hidden;"><div class="tbl-wrap"><table class="tbl">
+          <thead><tr><th>季度</th><th class="r">累計會員</th><th class="r">新增</th><th class="r">會員銷售</th><th class="r">客單價</th><th class="r">占比</th><th class="r">回購率</th></tr></thead>
+          <tbody id="mem-quarter-tbody"></tbody>
+        </table></div></div>
+      </div>
+
+      <!-- 月度 -->
+      <div class="tab-panel" id="mem-monthly">
+        <div class="g4" id="mem-monthly-kpi"></div>
+        <div class="g2">
+          <div><div class="sec-lbl">月度會員客單 vs 非會員客單</div><div class="card"><div style="height:190px;"><canvas id="c-mem-aov"></canvas></div></div></div>
+          <div><div class="sec-lbl">月度新增會員</div><div class="card"><div style="height:190px;"><canvas id="c-mem-monthly-new"></canvas></div></div></div>
+        </div>
+        <div class="sec-lbl">月度逐月明細</div>
+        <div class="card" style="padding:0;overflow:hidden;"><div class="tbl-wrap"><table class="tbl">
+          <thead><tr><th>月份</th><th class="r">累計會員</th><th class="r">新增</th><th class="r">會員銷售</th><th class="r">會員客單</th><th class="r">非會員客單</th><th class="r">銷售占比</th><th class="r">回購率</th></tr></thead>
+          <tbody id="mem-monthly-tbody"></tbody>
+        </table></div></div>
+      </div>
+    </div>
+
+    <!-- ══ 聊聊廣播 ══ -->
+    <div id="p-broadcast" class="panel">
+      <div class="g4" id="bc-kpi"></div>
+      <div class="g2">
+        <div><div class="sec-lbl">廣播開信率趨勢</div><div class="card"><div style="height:190px;"><canvas id="c-bc-open"></canvas></div></div></div>
+        <div><div class="sec-lbl">廣播銷售額</div><div class="card"><div style="height:190px;"><canvas id="c-bc-sales"></canvas></div></div></div>
+      </div>
+      <div class="sec-lbl">廣播明細</div>
+      <div class="card" style="padding:0;overflow:hidden;"><div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>廣播日期</th><th>廣播名稱</th><th class="r">收件人</th><th class="r">開信率</th><th class="r">點擊率</th><th class="r">轉換率</th><th class="r">訂單數</th><th class="r">銷售額</th><th class="r">買家數</th></tr></thead>
+        <tbody id="bc-tbody"></tbody>
+      </table></div></div>
+      <div class="sec-lbl" style="margin-top:14px;">廣播效益分析</div>
+      <div id="bc-analysis"></div>
+    </div>
+
+    <!-- ══ AI 行銷顧問 ══ -->
+    <div id="p-advisor" class="panel">
+      <div class="ins ins-teal" style="margin-bottom:16px;">
+        <strong>🧠 AI 行銷顧問</strong>已載入「淨淨行銷策略地圖」+ 產品知識。可詢問廣告文案方向、客戶分群、活動企劃、漏斗策略等問題。
+      </div>
+      <div class="card" style="padding:0;overflow:hidden;display:flex;flex-direction:column;min-height:500px;">
+        <div id="advisor-msgs" style="flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px;min-height:400px;max-height:500px;background:var(--gray-lt);">
+          <div style="align-self:flex-start;max-width:80%;">
+            <div style="background:var(--card);border:1px solid var(--border);border-radius:0 12px 12px 12px;padding:12px 14px;font-size:13px;line-height:1.7;box-shadow:var(--shadow);">
+              你好！我是淨淨的 AI 行銷顧問，已熟讀行銷策略地圖和產品資料。<br><br>
+              <strong>你可以問我：</strong><br>
+              📢 「幫我用 PAS 框架寫洗衣精廣告文案（針對有寶寶的媽媽）」<br>
+              🎯 「用馬斯洛七情分析洗浴慕斯的行銷切角」<br>
+              📣 「下次聊聊廣播主題建議（針對即將到期點數會員）」<br>
+              🔑 「定位六把刀怎麼用在剋菌液上面？」<br>
+              💡 「會員從熟客升級到鐵粉的互動策略」
+            </div>
+          </div>
+        </div>
+        <div style="padding:12px 16px;border-top:1px solid var(--border);display:flex;gap:8px;background:var(--card);">
+          <textarea id="advisor-input" placeholder="輸入你的問題…（Enter 送出，Shift+Enter 換行）" style="flex:1;border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px 10px;font-size:13px;font-family:inherit;resize:none;min-height:44px;max-height:120px;background:var(--gray-lt);"></textarea>
+          <button class="btn btn-p" onclick="sendAdvisor()" style="align-self:flex-end;height:44px;padding:0 16px;">送出</button>
+        </div>
+        <div style="padding:6px 16px 10px;font-size:10px;color:var(--text3);">快捷主題：
+          <button onclick="fillAdvisor('用AIDA漏斗幫我規劃一支洗衣精短影片腳本，TA是有幼兒的年輕媽媽')" style="font-size:10px;padding:2px 7px;border-radius:8px;border:1px solid var(--border);background:var(--gray-lt);cursor:pointer;margin:2px;">短影片腳本</button>
+          <button onclick="fillAdvisor('用痛點PAS框架寫一則剋菌液廣告文案，強調化學殘留的擔憂')" style="font-size:10px;padding:2px 7px;border-radius:8px;border:1px solid var(--border);background:var(--gray-lt);cursor:pointer;margin:2px;">PAS文案</button>
+          <button onclick="fillAdvisor('4/18會員日聊聊廣播文案，主題是點數即將到期，限量兌換剋菌液')" style="font-size:10px;padding:2px 7px;border-radius:8px;border:1px solid var(--border);background:var(--gray-lt);cursor:pointer;margin:2px;">廣播文案</button>
+          <button onclick="fillAdvisor('馬斯洛七層需求，分析洗浴慕斯的5個行銷切角')" style="font-size:10px;padding:2px 7px;border-radius:8px;border:1px solid var(--border);background:var(--gray-lt);cursor:pointer;margin:2px;">馬斯洛分析</button>
+          <button onclick="fillAdvisor('定位六把刀，幫洗衣精找到最強的切角，並附上口號建議')" style="font-size:10px;padding:2px 7px;border-radius:8px;border:1px solid var(--border);background:var(--gray-lt);cursor:pointer;margin:2px;">定位切角</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ 匯入數據 ══ -->
+    <div id="p-import" class="panel">
+      <div class="ins ins-info" style="margin-bottom:16px;">
+        <strong>每日工作流程：</strong>① 整體廣告 CSV　② 賣場廣告 CSV　③ 關鍵字 CSV，三個拖曳上傳即完成。廣告成效表 Excel 每月更新一次（業績報表和廣告報表同步更新）。
+      </div>
+
+      <!-- 每日更新 -->
+      <div class="import-group">
+        <div class="import-group-title">📅 每日更新（蝦皮廣告 CSV × 3）</div>
+        <div class="import-grid">
+          <div>
+            <div class="sec-lbl" style="margin-bottom:6px;">整體廣告數據</div>
+            <div class="upload-zone" id="z-overall" ondragover="event.preventDefault();this.classList.add('drag');" ondragleave="this.classList.remove('drag');" ondrop="hD(event,'overall');" onclick="document.getElementById('f-overall').click();">
+              <div class="uz-icon">📦</div>
+              <div class="uz-title">蝦皮廣告-總體-數據.csv</div>
+              <div class="uz-hint">今日所有廣告（商品+賣場）整體成效</div>
+              <input type="file" id="f-overall" accept=".csv" style="display:none;" onchange="hF(event,'overall')">
+            </div>
+            <div class="uz-st" id="st-overall"></div>
+          </div>
+          <div>
+            <div class="sec-lbl" style="margin-bottom:6px;">賣場廣告整體</div>
+            <div class="upload-zone" id="z-store" ondragover="event.preventDefault();this.classList.add('drag');" ondragleave="this.classList.remove('drag');" ondrop="hD(event,'store');" onclick="document.getElementById('f-store').click();">
+              <div class="uz-icon">🏪</div>
+              <div class="uz-title">賣場-廣告-整體-數據.csv</div>
+              <div class="uz-hint">今日賣場廣告自動+手動成效</div>
+              <input type="file" id="f-store" accept=".csv" style="display:none;" onchange="hF(event,'store')">
+            </div>
+            <div class="uz-st" id="st-store"></div>
+          </div>
+          <div>
+            <div class="sec-lbl" style="margin-bottom:6px;">賣場關鍵字</div>
+            <div class="upload-zone" id="z-kw" ondragover="event.preventDefault();this.classList.add('drag');" ondragleave="this.classList.remove('drag');" ondrop="hD(event,'kw');" onclick="document.getElementById('f-kw').click();">
+              <div class="uz-icon">🔑</div>
+              <div class="uz-title">賣場-廣告-數據-XXXXXXXX.csv</div>
+              <div class="uz-hint">手動廣告關鍵字層級數據</div>
+              <input type="file" id="f-kw" accept=".csv" style="display:none;" onchange="hF(event,'kw')">
+            </div>
+            <div class="uz-st" id="st-kw"></div>
+          </div>
+          <div style="display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:4px;">
+            <button class="btn btn-danger" onclick="clearToday()" style="width:100%;">清除今日數據重傳</button>
+            <div style="font-size:11px;color:var(--text3);margin-top:6px;text-align:center;">清除後可重新上傳今日 CSV</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 每月更新 -->
+      <div class="import-group">
+        <div class="import-group-title">📊 每月更新（蝦皮廣告成效表 Excel）</div>
+        <div class="import-grid" style="grid-template-columns:1fr;">
+          <div>
+            <div class="sec-lbl" style="margin-bottom:6px;">廣告成效表（商品廣告 + 賣場廣告逐日數據）</div>
+            <div class="upload-zone" id="z-ad" ondragover="event.preventDefault();this.classList.add('drag');" ondragleave="this.classList.remove('drag');" ondrop="hD(event,'ad');" onclick="document.getElementById('f-ad').click();">
+              <div class="uz-icon">📈</div>
+              <div class="uz-title">蝦皮廣告成效表.xlsx</div>
+              <div class="uz-hint">自動解析 3月/4月逐日數據 → 業績報表、廣告報表、預算日曆同步更新</div>
+              <input type="file" id="f-ad" accept=".xlsx" style="display:none;" onchange="hF(event,'ad')">
+            </div>
+            <div class="uz-st" id="st-ad"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 聊聊廣播上傳 -->
+      <div class="import-group">
+        <div class="import-group-title">📣 聊聊廣播數據</div>
+        <div class="import-grid" style="grid-template-columns:1fr 1fr;gap:10px;">
+          <div>
+            <div class="sec-lbl" style="margin-bottom:6px;">廣播概況 Excel（每次廣播後上傳）</div>
+            <div class="upload-zone" id="z-bc" ondragover="event.preventDefault();this.classList.add('drag');" ondragleave="this.classList.remove('drag');" ondrop="hD(event,'bc');" onclick="document.getElementById('f-bc').click();">
+              <div class="uz-icon">📣</div>
+              <div class="uz-title">Chat_Broadcast_overview_XXXXXX.xlsx</div>
+              <div class="uz-hint">從蝦皮賣家中心下載廣播成效報表（Excel 格式）</div>
+              <input type="file" id="f-bc" accept=".xlsx,.xls,.csv" style="display:none;" onchange="hF(event,'bc')">
+            </div>
+            <div class="uz-st" id="st-bc"></div>
+          </div>
+          <div>
+            <div class="sec-lbl" style="margin-bottom:6px;">廣播名稱補充（選填）</div>
+            <div class="card" style="padding:13px;">
+              <div style="font-size:11px;color:var(--text2);margin-bottom:8px;">蝦皮廣播報表未含廣播名稱，可手動補充：</div>
+              <div id="bc-names-list" style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px;max-height:120px;overflow-y:auto;"></div>
+              <button class="btn" style="font-size:11px;padding:4px 10px;background:var(--gray-lt);color:var(--text2);" onclick="addBcName()">+ 新增廣播名稱</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 會員月報 -->
+      <div class="import-group">
+        <div class="import-group-title">👥 會員月報手動輸入</div>
+        <div class="field-grid">
+          <div class="fl"><label>月份（YYYY-MM）</label><input id="fm" placeholder="2026-04"></div>
+          <div class="fl"><label>會員銷售額</label><input id="fs" type="number"></div>
+          <div class="fl"><label>銷售佔比 %</label><input id="fp" type="number" step="0.01"></div>
+          <div class="fl"><label>會員客單</label><input id="fa" type="number"></div>
+          <div class="fl"><label>非會員客單</label><input id="fan" type="number"></div>
+          <div class="fl"><label>會員回購率 %</label><input id="fr" type="number" step="0.01"></div>
+          <div class="fl"><label>非會員回購率 %</label><input id="frn" type="number" step="0.01"></div>
+          <div class="fl"><label>新會員數</label><input id="fn" type="number"></div>
+          <div class="fl"><label>累計會員數</label><input id="ft" type="number"></div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button class="btn btn-p" onclick="saveMonth()">儲存月報</button>
+          <span class="save-msg" id="smsg"></span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div><!-- /main -->
+
+<!-- Bottom nav mobile -->
+<nav class="bottom-nav">
+  <div class="bn-inner">
+    <button class="bn-item active" onclick="sw('overview',this);setBN(this)"><div class="bn-icon">📊</div>本週</button>
+    <button class="bn-item" onclick="sw('revenue',this);setBN(this)"><div class="bn-icon">💰</div>業績</button>
+    <button class="bn-item" onclick="sw('member',this);setBN(this)"><div class="bn-icon">👥</div>會員</button>
+    <button class="bn-item" onclick="sw('broadcast',this);setBN(this)"><div class="bn-icon">📣</div>廣播</button>
+    <button class="bn-item" onclick="sw('advisor',this);setBN(this)"><div class="bn-icon">🧠</div>顧問</button>
+  </div>
+</nav>
+</div><!-- /app -->
+
+<script>
+// ══════════════════════════════════
+// DATA STORE
+// ══════════════════════════════════
+const K={ad:'dc5-ad',all:'dc5-all',store:'dc5-store',kw:'dc5-kw',mM:'dc5-mM',mSnap:'dc5-mSnap'};
+const ld=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d;}catch{return d;}};
+const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch{}};
+
+let adM=ld(K.ad,{});
+let todayAll=ld(K.all,null);
+let todayStore=ld(K.store,null);
+let todayKw=ld(K.kw,null);
+let memberM=ld(K.mM,[
+  {month:'2026-01',sales:292961,pct:9.21,aov:1196,aovNm:976,repurchase:11.02,repurchaseNm:4.93,newM:270,total:2776},
+  {month:'2026-02',sales:260396,pct:10.20,aov:1200,aovNm:991,repurchase:12.24,repurchaseNm:4.50,newM:206,total:2982},
+  {month:'2026-03',sales:322492,pct:12.60,aov:1260,aovNm:995,repurchase:12.50,repurchaseNm:5.38,newM:248,total:3230},
+]);
+let memberSnap=ld(K.mSnap,{date:'2026-04-14',total:3342,active:2043,zero:1299,avg:815,r75:366,r100:41,r130:6,nearSilver:105,silver:36});
+
+// 蝦皮逐月業績（預設值，上傳廣告成效表後從 adM 動態計算）
+const SHOPEE_DEFAULT={
+  '1月':{revenue:3054075,target:3000000,adSpend:453126,yoy:1120516},
+  '2月':{revenue:2551895,target:2000000,adSpend:373104,yoy:1076764},
+  '3月':{revenue:2560087,target:2500000,adSpend:371099,yoy:1156178},
+  '4月':{revenue:981304, target:3500000,adSpend:217864,yoy:1391420},
+};
+
+const DOW_REF={0:{roas:5.46,n:6},1:{roas:5.01,n:6},2:{roas:6.23,n:6},3:{roas:6.03,n:6},4:{roas:4.51,n:5},5:{roas:4.59,n:5},6:{roas:4.10,n:4}};
+const DOW_ZH=['日','一','二','三','四','五','六'];
+const MN=['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+const BDAY=[266,220,231,255,241,243,296,294,289,308,289,410];
+const APR={
+  1:{p:11000,s:6000,ev:''},2:{p:11000,s:6000,ev:''},3:{p:9000,s:6000,ev:''},
+  4:{p:13000,s:6000,ev:'4.4購物節'},5:{p:12000,s:6000,ev:'週日商城'},6:{p:11000,s:6000,ev:''},
+  7:{p:12000,s:3000,ev:''},8:{p:17000,s:3000,ev:'週三好購日'},9:{p:9500,s:3000,ev:''},
+  10:{p:9000,s:3000,ev:''},11:{p:9000,s:3000,ev:''},12:{p:13000,s:3000,ev:'週日商城'},
+  13:{p:10000,s:3000,ev:''},14:{p:12000,s:3000,ev:''},15:{p:12000,s:3000,ev:''},
+  16:{p:11000,s:2000,ev:'18前置'},17:{p:11000,s:2000,ev:'18前置'},
+  18:{p:23000,s:3000,ev:'18會員日'},19:{p:14000,s:3000,ev:'週日商城'},
+  20:{p:10000,s:2000,ev:''},21:{p:12000,s:2000,ev:''},22:{p:10000,s:2000,ev:''},
+  23:{p:9500,s:2000,ev:''},24:{p:11000,s:2000,ev:'狂購前置'},
+  25:{p:19000,s:3000,ev:'商城狂購節'},26:{p:13000,s:2000,ev:'週日商城'},
+  27:{p:15000,s:2000,ev:'禮享母親節'},28:{p:15000,s:2000,ev:'禮享母親節'},
+  29:{p:10000,s:2000,ev:''},30:{p:9500,s:2000,ev:''},
+};
+
+// 2025蝦皮實績（YOY用）
+const YOY2025={
+  '1月':1120516,'2月':1076764,'3月':1156178,'4月':1391420,
+};
+
+const now=new Date();
+const TODAY=now.getDate();
+const DOW=now.getDay();
+const fmt=n=>Math.round(n||0).toLocaleString('zh-TW');
+const fd=n=>(n||0).toFixed(2);
+const fmtPct=n=>((n||0)*100).toFixed(1)+'%';
+const BUDGET_TOTAL=450000;
+
+// ══════════════════════════════════
+// 蝦皮業績報表
+// ══════════════════════════════════
+// 從 adM 計算蝦皮各月業績，若無數據用預設值
+function getShopeeMonth(month){
+  const rows=adM[month]||[];
+  const filled=rows.filter(d=>d.prodSpend>0);
+  if(!filled.length) return SHOPEE_DEFAULT[month]||null;
+  const prodSales=filled.reduce((s,d)=>s+(d.prodSales||0),0);
+  const storeSales=filled.reduce((s,d)=>s+(d.storeSales||0),0);
+  const revenue=prodSales+storeSales;
+  const adSpend=filled.reduce((s,d)=>s+(d.prodSpend||0)+(d.storeSpend||0),0);
+  const def=SHOPEE_DEFAULT[month]||{};
+  return {revenue,target:def.target||0,adSpend,yoy:def.yoy||0,daily:filled};
+}
+
+function renderRevReport(tab){
+  ({annual:renderRevAnnual,quarter:renderRevQuarter,monthly:()=>renderRevMonthly(tabStates.revMonth||'3月'),weekly:renderRevWeekly})[tab]?.();
+}
+function selectRevMonth(m,el){
+  document.querySelectorAll('#rev-monthly .btn').forEach(b=>{b.style.background='var(--gray-lt)';b.style.color='var(--text2)';});
+  el.style.background='var(--teal)';el.style.color='#fff';
+  tabStates.revMonth=m;renderRevMonthly(m);
+}
+
+function renderRevAnnual(){
+  const months=['1月','2月','3月','4月'];
+  const mData=months.map(m=>{
+    const d=getShopeeMonth(m)||{};
+    const roas=d.adSpend?d.revenue/d.adSpend:0;
+    const ach=d.target?d.revenue/d.target:0;
+    const yoyPct=d.yoy?((d.revenue-d.yoy)/d.yoy*100):null;
+    return {m,revenue:d.revenue||0,target:d.target||0,adSpend:d.adSpend||0,roas,ach,yoy:d.yoy||0,yoyPct};
+  });
+  const totalRev=mData.reduce((s,d)=>s+d.revenue,0);
+  const totalTarget=mData.reduce((s,d)=>s+d.target,0);
+  const totalAd=mData.reduce((s,d)=>s+d.adSpend,0);
+  const avgRoas=totalAd?totalRev/totalAd:0;
+  const avgAch=totalTarget?totalRev/totalTarget:0;
+  const q1Yoy=((mData[0].revenue+mData[1].revenue+mData[2].revenue)-(YOY2025['1月']+YOY2025['2月']+YOY2025['3月']))/(YOY2025['1月']+YOY2025['2月']+YOY2025['3月'])*100;
+
+  document.getElementById('rev-annual-kpi').innerHTML=`
+    <div class="kpi" style="--kpi-color:var(--teal)"><div class="kpi-lbl">蝦皮年累計業績</div><div class="kpi-val" style="color:var(--teal)">$${fmt(totalRev)}</div><div class="kpi-sub">目標 $${fmt(totalTarget)}</div><div class="prog"><div class="prog-bar" style="width:${Math.min(avgAch*100,100)}%;background:var(--teal)"></div></div><div style="font-size:10px;color:var(--text3);margin-top:3px">${(avgAch*100).toFixed(1)}% 達成</div></div>
+    <div class="kpi" style="--kpi-color:var(--amber)"><div class="kpi-lbl">廣告花費合計</div><div class="kpi-val" style="color:var(--amber)">$${fmt(totalAd)}</div><div class="kpi-sub">廣告 ROAS ${fd(avgRoas)}×</div></div>
+    <div class="kpi" style="--kpi-color:${q1Yoy>=0?'var(--green)':'var(--red)'}"><div class="kpi-lbl">Q1 YOY</div><div class="kpi-val" style="color:${q1Yoy>=0?'var(--green)':'var(--red)'}">${q1Yoy>=0?'+':''}${q1Yoy.toFixed(1)}%</div><div class="kpi-sub">vs 2025 Q1</div></div>
+    <div class="kpi"><div class="kpi-lbl">月均訂單（估）</div><div class="kpi-val">${fmt(Math.round(mData.filter(d=>d.revenue).reduce((s,d)=>s+d.revenue,0)/mData.filter(d=>d.revenue).length/938))}</div><div class="kpi-sub">筆／月均客單 $938</div></div>`;
+
+  if(window._cRM) window._cRM.destroy();
+  window._cRM=newChart('c-rev-monthly','line',{labels:months,datasets:[
+    {label:'實際業績',data:mData.map(d=>d.revenue),borderColor:'#0D9488',backgroundColor:'rgba(13,148,136,0.1)',borderWidth:2.5,pointRadius:5,fill:true,tension:0.3},
+    {label:'目標',data:mData.map(d=>d.target),borderColor:'#CBD5E1',borderWidth:1.5,borderDash:[5,3],pointRadius:0,fill:false},
+    {label:'2025同期',data:months.map(m=>YOY2025[m]||0),borderColor:'#94A3B8',borderWidth:1.5,borderDash:[3,3],pointRadius:3,fill:false},
+  ]},{y:{ticks:{callback:v=>'$'+(v/10000).toFixed(0)+'萬'}}});
+
+  if(window._cRY) window._cRY.destroy();
+  window._cRY=newChart('c-rev-yoy','bar',{labels:months,datasets:[
+    {label:'2025 蝦皮',data:months.map(m=>YOY2025[m]||0),backgroundColor:'rgba(148,163,184,0.45)',borderRadius:4},
+    {label:'2026 蝦皮',data:mData.map(d=>d.revenue),backgroundColor:mData.map(d=>d.revenue>=(YOY2025[d.m]||0)?'rgba(13,148,136,0.8)':'rgba(220,38,38,0.7)'),borderRadius:4},
+  ]},{y:{ticks:{callback:v=>'$'+(v/10000).toFixed(0)+'萬'}}});
+
+  // 目標達成進度條
+  document.getElementById('rev-target-card').innerHTML=mData.filter(d=>d.target>0).map(d=>{
+    const pct=Math.min(d.ach,1);
+    const col=d.ach>=1?'var(--green)':d.ach>=0.8?'var(--amber)':'var(--red)';
+    return `<div class="target-row">
+      <div class="target-platform"><span style="font-size:12px;font-weight:700;color:${col}">${d.m}</span></div>
+      <div class="target-bar-bg"><div class="target-bar-fill" style="width:${pct*100}%;background:${col}"></div></div>
+      <div class="target-val"><span style="color:${col};font-weight:700">${(d.ach*100).toFixed(1)}%</span> <span style="color:var(--text3)">$${fmt(d.revenue)} / $${fmt(d.target)}</span></div>
+    </div>`;
+  }).join('');
+
+  const roasTrend=mData[3].roas-mData[2].roas;
+  document.getElementById('rev-annual-analysis').innerHTML=buildAnalysis('蝦皮業績年報',{
+    ok:[
+      mData[0].ach>=1&&mData[1].ach>=1&&mData[2].ach>=1?'1-3月連3個月達標（101%-128%），廣告系統穩定':'',
+      mData[2].revenue>mData[1].revenue?`3月業績 $${fmt(mData[2].revenue)}，MoM 成長 ${((mData[2].revenue-mData[1].revenue)/mData[1].revenue*100).toFixed(1)}%`:'',
+      q1Yoy>0?`Q1 蝦皮 YOY +${q1Yoy.toFixed(1)}%，優於去年同期`:'',
+    ].filter(Boolean),
+    warn:[
+      mData[2].roas<mData[1].roas?`3月廣告 ROAS ${fd(mData[2].roas)}× 較2月 ${fd(mData[1].roas)}× 下滑，效率需關注`:'',
+      mData[3].ach<0.5?`4月截至目前達成率 ${(mData[3].ach*100).toFixed(1)}%，後半月活動至關重要`:'',
+    ].filter(Boolean),
+    next:[
+      '4月剩餘重點活動：4/18 會員日、4/25 商城狂購節、4/27-28 禮享母親節，預計貢獻月業績 35-45%',
+      `廣告 ROAS 目標維持 5× 以上，年均廣告 ROI 繼續保持在 ${fd(avgRoas)}×+`,
+      '建議每月初回顧達成率，若進度落後立即調整活動/廣告計畫',
+    ],
+  });
+
+  document.getElementById('rev-annual-tbody').innerHTML=mData.map(d=>{
+    const yoyStr=d.yoy>0?((d.revenue-d.yoy)/d.yoy*100).toFixed(1)+'%':null;
+    const ach=d.ach;
+    return `<tr>
+      <td style="font-weight:700">${d.m}</td>
+      <td class="r" style="color:var(--teal);font-weight:700">$${fmt(d.revenue)}</td>
+      <td class="r" style="color:var(--text2)">$${fmt(d.target)}</td>
+      <td class="r ${ach>=1?'good':ach>=0.8?'warn':'bad'}">${(ach*100).toFixed(1)}%</td>
+      <td class="r">$${fmt(d.adSpend)}</td>
+      <td class="r ${d.roas>=5?'good':d.roas>=3?'warn':'bad'}">${d.roas?fd(d.roas)+'×':'—'}</td>
+      <td class="r ${yoyStr?parseFloat(yoyStr)>=0?'good':'bad':''}">
+        ${yoyStr?(parseFloat(yoyStr)>=0?'+':'')+yoyStr:'—'}
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function renderRevQuarter(){
+  const months=['1月','2月','3月','4月'];
+  const mData=months.map(m=>getShopeeMonth(m)||{revenue:0,target:0,adSpend:0,yoy:0});
+  const q1={rev:mData[0].revenue+mData[1].revenue+mData[2].revenue,target:mData[0].target+mData[1].target+mData[2].target,ad:mData[0].adSpend+mData[1].adSpend+mData[2].adSpend};
+  const q2={rev:mData[3].revenue,target:mData[3].target,ad:mData[3].adSpend};
+  const q1Yoy=YOY2025['1月']+YOY2025['2月']+YOY2025['3月'];
+  const q2Yoy=YOY2025['4月'];
+  const q1YoyPct=q1Yoy?(q1.rev-q1Yoy)/q1Yoy*100:0;
+  const q2YoyPct=q2Yoy?(q2.rev-q2Yoy)/q2Yoy*100:0;
+  const q1Roas=q1.ad?q1.rev/q1.ad:0,q2Roas=q2.ad?q2.rev/q2.ad:0;
+
+  document.getElementById('rev-quarter-kpi').innerHTML=`
+    <div class="kpi" style="--kpi-color:var(--gray)"><div class="kpi-lbl">Q1（1-3月）</div><div class="kpi-val">$${fmt(q1.rev)}</div><div class="kpi-sub">目標 $${fmt(q1.target)}・達成 ${q1.target?(q1.rev/q1.target*100).toFixed(1):'—'}%</div></div>
+    <div class="kpi" style="--kpi-color:var(--teal)"><div class="kpi-lbl">Q2（4月進行中）</div><div class="kpi-val" style="color:var(--teal)">$${fmt(q2.rev)}</div><div class="kpi-sub">目標 $${fmt(q2.target)}・達成 ${q2.target?(q2.rev/q2.target*100).toFixed(1):'—'}%</div></div>
+    <div class="kpi" style="--kpi-color:${q1YoyPct>=0?'var(--green)':'var(--red)'}"><div class="kpi-lbl">Q1 YOY</div><div class="kpi-val" style="color:${q1YoyPct>=0?'var(--green)':'var(--red)'}">${q1YoyPct>=0?'+':''}${q1YoyPct.toFixed(1)}%</div><div class="kpi-sub">2025 Q1 $${fmt(q1Yoy)}</div></div>
+    <div class="kpi" style="--kpi-color:${q1Roas>=5?'var(--green)':'var(--amber)'}"><div class="kpi-lbl">廣告 ROAS 季比</div><div class="kpi-val" style="color:var(--teal)">${fd(q1Roas)}× → ${fd(q2Roas)}×</div><div class="kpi-sub">Q1 vs Q2</div></div>`;
+
+  if(window._cRQB) window._cRQB.destroy();
+  window._cRQB=newChart('c-rev-q-bar','bar',{labels:['1月','2月','3月','4月'],datasets:[
+    {label:'2026 業績',data:mData.map(d=>d.revenue),backgroundColor:['rgba(13,148,136,0.8)','rgba(13,148,136,0.8)','rgba(13,148,136,0.8)','rgba(13,148,136,0.5)'],borderRadius:5},
+    {label:'2025 業績',data:months.map(m=>YOY2025[m]||0),backgroundColor:'rgba(148,163,184,0.4)',borderRadius:5},
+    {label:'目標',data:mData.map(d=>d.target),type:'line',borderColor:'#CBD5E1',borderWidth:1.5,borderDash:[5,3],pointRadius:3,fill:false},
+  ]},{y:{ticks:{callback:v=>'$'+(v/10000).toFixed(0)+'萬'}}});
+
+  if(window._cRQY) window._cRQY.destroy();
+  window._cRQY=newChart('c-rev-q-yoy','bar',{labels:['Q1','Q2（迄今）'],datasets:[
+    {label:'2025',data:[q1Yoy,q2Yoy],backgroundColor:'rgba(148,163,184,0.45)',borderRadius:5},
+    {label:'2026',data:[q1.rev,q2.rev],backgroundColor:[q1.rev>=q1Yoy?'rgba(13,148,136,0.8)':'rgba(220,38,38,0.7)',q2.rev>=q2Yoy?'rgba(13,148,136,0.5)':'rgba(220,38,38,0.5)'],borderRadius:5},
+  ]},{y:{ticks:{callback:v=>'$'+(v/10000).toFixed(0)+'萬'}}});
+
+  document.getElementById('rev-quarter-analysis').innerHTML=buildAnalysis('蝦皮業績季報',{
+    ok:[
+      q1.rev>=q1.target?`Q1 全季達標 ${(q1.rev/q1.target*100).toFixed(1)}%，業績超出目標`:'',
+      q1YoyPct>0?`Q1 YOY +${q1YoyPct.toFixed(1)}%，蝦皮業績持續成長`:'',
+      q1Roas>=5?`Q1 廣告 ROAS ${fd(q1Roas)}×，廣告效益良好`:'',
+    ].filter(Boolean),
+    warn:[
+      q1.rev<q1.target?`Q1 未達目標（${(q1.rev/q1.target*100).toFixed(1)}%）`:'',
+      q2.rev/q2.target<0.5&&q2.target?`Q2 進度 ${(q2.rev/q2.target*100).toFixed(1)}%，後半月活動需全力衝刺`:'',
+      q2YoyPct<0?`Q2 目前 YOY ${q2YoyPct.toFixed(1)}%，落後去年同期`:'',
+    ].filter(Boolean),
+    next:[
+      `Q2 後半月重點：4/18（+$10萬估）、4/25（+$7萬估）、4/27-28（+$6萬估）`,
+      `Q3 提前規劃：6月端午節、7月週年慶，廣告預算需提前 2 週布局`,
+      `建議每季末盤點廣告 ROAS 趨勢，${q1Roas>q2Roas?'Q2 ROAS 下滑，需優化廣告組合':'維持目前策略'}`,
+    ],
+  });
+}
+
+function renderRevMonthly(month){
+  const d=getShopeeMonth(month);
+  if(!d){document.getElementById('rev-monthly-kpi').innerHTML='<div class="ins ins-info" style="grid-column:1/-1">請上傳蝦皮廣告成效表 Excel 後查看月報。</div>';return;}
+  const roas=d.adSpend?d.revenue/d.adSpend:0;
+  const ach=d.target?d.revenue/d.target:0;
+  const yoyPct=d.yoy?(d.revenue-d.yoy)/d.yoy*100:null;
+  const daily=d.daily||[];
+  const prodSales=daily.reduce((s,x)=>s+(x.prodSales||0),0);
+  const storeSales=daily.reduce((s,x)=>s+(x.storeSales||0),0);
+
+  document.getElementById('rev-monthly-kpi').innerHTML=`
+    <div class="kpi" style="--kpi-color:var(--teal)"><div class="kpi-lbl">${month}蝦皮業績</div><div class="kpi-val" style="color:var(--teal)">$${fmt(d.revenue)}</div><div class="kpi-sub">目標 $${fmt(d.target)}</div><div class="prog"><div class="prog-bar" style="width:${Math.min(ach*100,100)}%;background:${ach>=1?'var(--green)':ach>=0.8?'var(--amber)':'var(--red)'}"></div></div><div style="font-size:10px;color:var(--text3);margin-top:3px">${(ach*100).toFixed(1)}% 達成</div></div>
+    <div class="kpi" style="--kpi-color:var(--amber)"><div class="kpi-lbl">廣告花費</div><div class="kpi-val" style="color:var(--amber)">$${fmt(d.adSpend)}</div><div class="kpi-sub">ROAS ${fd(roas)}×</div></div>
+    <div class="kpi" style="--kpi-color:${yoyPct!==null?yoyPct>=0?'var(--green)':'var(--red)':'var(--gray)'}"><div class="kpi-lbl">YOY</div><div class="kpi-val" style="color:${yoyPct!==null?yoyPct>=0?'var(--green)':'var(--red)':'var(--text3)'}">${yoyPct!==null?(yoyPct>=0?'+':'')+yoyPct.toFixed(1)+'%':'—'}</div><div class="kpi-sub">${d.yoy?'2025同期 $'+fmt(d.yoy):'無2025數據'}</div></div>
+    <div class="kpi"><div class="kpi-lbl">商品 vs 賣場銷售</div><div class="kpi-val" style="font-size:15px">$${fmt(prodSales)} : $${fmt(storeSales)}</div><div class="kpi-sub">${d.revenue>0?((prodSales/d.revenue)*100).toFixed(0)+'% 商品廣告':'—'}</div></div>`;
+
+  if(window._cRD) window._cRD.destroy();
+  if(daily.length){
+    window._cRD=newChart('c-rev-daily','line',{labels:daily.map(d=>`${d.day}`),datasets:[
+      {label:'商品廣告銷售',data:daily.map(d=>d.prodSales||0),borderColor:'#0D9488',backgroundColor:'rgba(13,148,136,0.1)',borderWidth:2,pointRadius:2,fill:true,tension:0.3},
+      {label:'賣場廣告銷售',data:daily.map(d=>d.storeSales||0),borderColor:'#2563EB',borderWidth:1.5,pointRadius:2,fill:false,tension:0.3},
+    ]},{y:{ticks:{callback:v=>'$'+(v/1000).toFixed(0)+'k'}}});
+  }else{
+    if(window._cRD) window._cRD.destroy();
+    document.getElementById('c-rev-daily').insertAdjacentHTML('afterend','<div style="color:var(--text3);font-size:12px;padding:20px;text-align:center;">請上傳廣告成效表 Excel 以顯示逐日數據</div>');
+  }
+
+  if(window._cRPie) window._cRPie.destroy();
+  window._cRPie=new Chart(document.getElementById('c-rev-pie'),{type:'doughnut',data:{labels:['商品廣告','賣場廣告'],datasets:[{data:[prodSales||d.revenue*0.6,storeSales||d.revenue*0.4],backgroundColor:['#0D9488','#2563EB'],borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,cutout:'60%',plugins:{legend:{position:'bottom',labels:{font:{size:11},boxWidth:9}},tooltip:{callbacks:{label:c=>`${c.label}: $${fmt(c.parsed)} (${d.revenue?(c.parsed/d.revenue*100).toFixed(1):'—'}%)`}}}}});
+
+  const evDays=daily.filter(x=>x.ev);
+  const nmDays=daily.filter(x=>!x.ev&&x.prodSpend>0);
+  const evRev=evDays.reduce((s,x)=>s+(x.prodSales||0)+(x.storeSales||0),0);
+  const nmRev=nmDays.reduce((s,x)=>s+(x.prodSales||0)+(x.storeSales||0),0);
+  document.getElementById('rev-monthly-analysis').innerHTML=buildAnalysis(`蝦皮 ${month}業績月報`,{
+    ok:[
+      ach>=1?`${month}達標 ${(ach*100).toFixed(1)}%，廣告 ROAS ${fd(roas)}×`:'',
+      evDays.length&&nmDays.length?`活動日平均業績 $${fmt(Math.round(evRev/evDays.length))} vs 一般日 $${fmt(Math.round(nmRev/nmDays.length))}，活動效益 ${fd(evRev/evDays.length/(nmRev/nmDays.length))}×`:'',
+      yoyPct!==null&&yoyPct>0?`YOY +${yoyPct.toFixed(1)}%，業績持續成長`:'',
+    ].filter(Boolean),
+    warn:[
+      ach<0.8&&d.target>0?`${month}達成率 ${(ach*100).toFixed(1)}%，距目標缺口 $${fmt(d.target-d.revenue)}`:'',
+      yoyPct!==null&&yoyPct<0?`YOY ${yoyPct.toFixed(1)}%，低於去年同期 $${fmt(d.yoy)}`:'',
+    ].filter(Boolean),
+    next:[
+      roas<5?`廣告 ROAS ${fd(roas)}× 偏低，建議檢查高花費低轉換商品，調整出價策略`:'繼續維持目前廣告策略',
+      evDays.length?`活動日平均業績高出一般日 ${fd(evRev/evDays.length/(Math.max(nmRev/nmDays.length,1)))}×，下月重點活動日提前 2 天拉高出價`:'',
+    ].filter(Boolean),
+  });
+}
+
+function renderRevWeekly(){
+  const apr=adM['4月']||[];
+  const tw=apr.filter(d=>d.day>=9&&d.day<=15&&d.prodSpend>0);
+  const pw=apr.filter(d=>d.day>=1&&d.day<=8&&d.prodSpend>0);
+  const sumSales=days=>days.reduce((s,d)=>s+(d.prodSales||0)+(d.storeSales||0),0);
+  const sumSpend=days=>days.reduce((s,d)=>s+(d.prodSpend||0)+(d.storeSpend||0),0);
+  const twRev=sumSales(tw),pwRev=sumSales(pw);
+  const twAd=sumSpend(tw),pwAd=sumSpend(pw);
+  const twRoas=twAd?twRev/twAd:0,pwRoas=pwAd?pwRev/pwAd:0;
+  const chgRev=pwRev?(twRev-pwRev)/pwRev*100:0;
+
+  document.getElementById('rev-weekly-kpi').innerHTML=`
+    <div class="kpi" style="--kpi-color:var(--gray)"><div class="kpi-lbl">前週（4/1-4/8）</div><div class="kpi-val">$${fmt(pwRev)}</div><div class="kpi-sub">廣告花費 $${fmt(pwAd)}・ROAS ${fd(pwRoas)}×</div></div>
+    <div class="kpi" style="--kpi-color:var(--teal)"><div class="kpi-lbl">本週（4/9-4/15）</div><div class="kpi-val" style="color:var(--teal)">$${fmt(twRev)}</div><div class="kpi-sub">廣告花費 $${fmt(twAd)}・ROAS ${fd(twRoas)}×</div></div>
+    <div class="kpi" style="--kpi-color:${chgRev>=0?'var(--green)':'var(--red)'}"><div class="kpi-lbl">廣告業績週比</div><div class="kpi-val" style="color:${chgRev>=0?'var(--green)':'var(--red)'}">${chgRev>=0?'+':''}${chgRev.toFixed(1)}%</div><div class="kpi-sub">$${fmt(pwRev)} → $${fmt(twRev)}</div></div>
+    <div class="kpi" style="--kpi-color:${twRoas>=pwRoas?'var(--green)':'var(--red)'}"><div class="kpi-lbl">ROAS 週比</div><div class="kpi-val" style="color:${twRoas>=pwRoas?'var(--green)':'var(--red)'}">${twRoas>=pwRoas?'▲':'▼'} ${Math.abs(twRoas-pwRoas).toFixed(2)}×</div><div class="kpi-sub">${fd(pwRoas)}× → ${fd(twRoas)}×</div></div>`;
+
+  const allDays=[...pw,...tw];
+  if(window._cRWD) window._cRWD.destroy();
+  if(allDays.length) window._cRWD=newChart('c-rev-week-daily','bar',{labels:allDays.map(d=>`4/${d.day}`),datasets:[
+    {label:'商品廣告銷售',data:allDays.map(d=>d.prodSales||0),backgroundColor:allDays.map(d=>d.day<=8?'rgba(13,148,136,0.5)':'rgba(13,148,136,0.85)'),borderRadius:4,stack:'a'},
+    {label:'賣場廣告銷售',data:allDays.map(d=>d.storeSales||0),backgroundColor:allDays.map(d=>d.day<=8?'rgba(37,99,235,0.4)':'rgba(37,99,235,0.7)'),borderRadius:4,stack:'a'},
+  ]},{x:{stacked:true},y:{stacked:true,ticks:{callback:v=>'$'+(v/1000).toFixed(0)+'k'}}});
+
+  if(window._cRWR) window._cRWR.destroy();
+  if(allDays.length) window._cRWR=newChart('c-rev-week-roas','line',{labels:allDays.map(d=>`4/${d.day}`),datasets:[
+    {label:'商品ROAS',data:allDays.map(d=>d.prodRoas||null),borderColor:'#0D9488',backgroundColor:'rgba(13,148,136,0.08)',borderWidth:2,pointRadius:4,fill:true,tension:0.3,spanGaps:true},
+    {label:'週別基準',data:allDays.map(d=>DOW_REF[new Date(2026,3,d.day).getDay()]?.roas||null),borderColor:'#CBD5E1',borderWidth:1.5,borderDash:[4,3],pointRadius:0,fill:false},
+  ]},{y:{min:0,ticks:{callback:v=>v+'×'}}});
+
+  document.getElementById('rev-weekly-analysis').innerHTML=buildAnalysis('蝦皮業績週報',{
+    ok:[
+      twRev>=pwRev?`本週廣告業績 $${fmt(twRev)} 高於前週 $${fmt(pwRev)}`:'',
+      twRoas>=pwRoas?`本週 ROAS ${fd(twRoas)}× 優於前週 ${fd(pwRoas)}×`:'',
+    ].filter(Boolean),
+    warn:[
+      chgRev<-10?`本週業績較前週下滑 ${Math.abs(chgRev).toFixed(1)}%，但前週含 4.4 購物節屬正常回落`:'',
+      twRoas<pwRoas?`本週 ROAS ${fd(twRoas)}× 低於前週 ${fd(pwRoas)}×，需關注廣告效率`:'',
+    ].filter(Boolean),
+    next:[
+      '下週（4/16-4/22）重點是 4/18 18會員日，預計單日業績可達 $25-35 萬',
+      '4/16-17 今明兩天提高主力商品出價 20-25%，讓演算法提前累積流量',
+      '4/19 週日商城（歷史均 ROAS 5.46×），預算建議 $14,000',
+    ],
+  });
+}
+const PAGE_NAMES={overview:'本週總覽',budget:'廣告預算日曆',revenue:'蝦皮業績報表','ad-report':'廣告成效報表',products:'商品廣告表現',member:'會員數據',broadcast:'聊聊廣播',advisor:'AI 行銷顧問',import:'匯入數據'};
+function sw(id,el){
+  document.querySelectorAll('.ni').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  if(el) el.classList.add('active');
+  document.querySelectorAll('.ni').forEach(b=>{if(b.textContent.trim().includes(PAGE_NAMES[id]?.slice(0,2))) b.classList.add('active');});
+  document.getElementById('p-'+id).classList.add('active');
+  document.getElementById('pg-title').textContent=PAGE_NAMES[id]||id;
+  document.getElementById('pg-sub').textContent=now.toLocaleDateString('zh-TW',{year:'numeric',month:'long',day:'numeric',weekday:'long'});
+  closeSB();
+  ({overview:renderOverview,budget:renderBudget,revenue:()=>renderRevReport('annual'),
+    'ad-report':()=>renderAdReport('annual'),products:renderProducts,
+    member:()=>renderMemberTab('annual'),broadcast:renderBroadcast,advisor:()=>{},import:()=>{}})[id]?.();
+}
+function setBN(el){document.querySelectorAll('.bn-item').forEach(b=>b.classList.remove('active'));el.classList.add('active');}
+function toggleSB(){const s=document.getElementById('sidebar'),o=document.getElementById('overlay');s.classList.toggle('open');o.style.display=s.classList.contains('open')?'block':'none';}
+function closeSB(){document.getElementById('sidebar').classList.remove('open');document.getElementById('overlay').style.display='none';}
+
+// Tab switcher
+const tabStates={rev:'annual',ad:'annual',mem:'annual',revMonth:'3月',adMonth:'4月'};
+function swTab(group,id,el){
+  const prefix=group==='rev'?'rev':group==='ad'?'ad':'mem';
+  document.querySelectorAll(`#${prefix}-tabs .tab`).forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  document.querySelectorAll(`[id^="${prefix}-"]`).forEach(p=>{if(p.classList.contains('tab-panel'))p.classList.remove('active');});
+  document.getElementById(`${prefix}-${id}`).classList.add('active');
+  tabStates[group]=id;
+  if(group==='rev') renderRevReport(id);
+  else if(group==='ad') renderAdReport(id);
+  else renderMemberTab(id);
+}
+function renderMemberTab(tab){
+  ({annual:renderMemberAnnual,quarter:renderMemberQuarter,monthly:renderMemberMonthly})[tab]?.();
+}
+
+// ══════════════════════════════════
+// OVERVIEW
+// ══════════════════════════════════
+function renderOverview(){
+  renderDOW();renderCountdown();renderWeekEvents();renderCompList();
+  if(!todayAll?.length){renderDefaultKPI();document.getElementById('advice-box').innerHTML='<div class="ins ins-info">請至「匯入數據」上傳今日廣告 CSV，自動生成建議。</div>';return;}
+  const prod=todayAll.filter(r=>r.adType==='商品廣告');
+  const stArr=todayStore||[];
+  const pSp=prod.reduce((s,r)=>s+(r.spend||0),0),pSl=prod.reduce((s,r)=>s+(r.sales||0),0);
+  const sSp=stArr.reduce((s,r)=>s+(r.spend||0),0),sSl=stArr.reduce((s,r)=>s+(r.sales||0),0);
+  const tSp=pSp+sSp,tSl=pSl+sSl;
+  const pR=pSp?pSl/pSp:0,tR=tSp?tSl/tSp:0;
+  const ref=DOW_REF[DOW]?.roas||5,diff=pR-ref;
+  const plan=APR[TODAY]||{p:12000,s:2000};
+  const exec=tSp?Math.min(tSp/(plan.p+plan.s)*100,100):0;
+  document.getElementById('kpi-today').innerHTML=`
+    <div class="kpi" style="--kpi-color:var(--amber)">
+      <div class="kpi-lbl">廣告花費</div><div class="kpi-val" style="color:var(--amber)">$${fmt(tSp)}</div>
+      <div class="kpi-sub">目標 $${fmt(plan.p+plan.s)}</div>
+      <div class="prog"><div class="prog-bar" style="width:${exec}%;background:var(--amber)"></div></div>
+      <div style="font-size:10px;color:var(--text3);margin-top:3px">${exec.toFixed(0)}% 執行</div>
+    </div>
+    <div class="kpi" style="--kpi-color:var(--teal)">
+      <div class="kpi-lbl">廣告銷售</div><div class="kpi-val" style="color:var(--teal)">$${fmt(tSl)}</div>
+      <div class="kpi-sub">整體 ROAS ${fd(tR)}×</div>
+    </div>
+    <div class="kpi" style="--kpi-color:${pR>=ref?'var(--green)':'var(--red)'}">
+      <div class="kpi-lbl">商品廣告 ROAS</div>
+      <div class="kpi-val" style="color:${pR>=6?'var(--green)':pR>=4?'var(--text)':pR>=2?'var(--amber)':'var(--red)'}">${fd(pR)}×</div>
+      <div class="kpi-sub">週${DOW_ZH[DOW]}均 ${ref}×</div>
+      <span class="kpi-delta ${diff>=0?'d-up':'d-dn'}">${diff>=0?'▲':'▼'} ${Math.abs(diff).toFixed(2)}</span>
+    </div>
+    <div class="kpi" style="--kpi-color:var(--blue)">
+      <div class="kpi-lbl">轉換數</div><div class="kpi-val">${fmt(prod.reduce((s,r)=>s+(r.conv||0),0))}</div>
+      <div class="kpi-sub">商品廣告</div>
+    </div>`;
+  if(window._cSplit) window._cSplit.destroy();
+  window._cSplit=new Chart(document.getElementById('c-split'),{type:'doughnut',data:{labels:['商品廣告','賣場廣告'],datasets:[{data:[pSp,sSp],backgroundColor:['#0D9488','#2563EB'],borderWidth:0,hoverOffset:3}]},options:{responsive:true,maintainAspectRatio:false,cutout:'65%',plugins:{legend:{position:'bottom',labels:{font:{size:11},boxWidth:9,padding:10}},tooltip:{callbacks:{label:c=>`${c.label}: $${fmt(c.parsed)} (${tSp?(c.parsed/tSp*100).toFixed(1):'0'}%)`}}}}});
+  const sc=document.getElementById('store-card');
+  if(stArr.length) sc.innerHTML=stArr.map(r=>{const roas=r.spend>0?r.sales/r.spend:0;const col=roas>=3?'var(--green)':roas>=1?'var(--amber)':'var(--red)';return `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);"><div style="font-size:11px;color:var(--text2);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:8px;">${r.name}</div><div style="text-align:right;flex-shrink:0;"><div style="font-size:15px;font-weight:900;color:${col}">${fd(roas)}×</div><div style="font-size:10px;color:var(--text3)">$${fmt(r.spend)}</div></div></div>`;}).join('');
+  document.getElementById('advice-box').innerHTML=buildAdvice(prod,pR,pSp,plan.p);
+  const sorted=[...prod].sort((a,b)=>(b.sales||0)-(a.sales||0));
+  document.getElementById('prod-tbody').innerHTML=sorted.map(r=>{const roas=r.spend>0?r.sales/r.spend:0;const t=roas>=8?'tag-teal':roas>=5?'tag-green':roas>=3?'tag-amber':roas>0?'tag-red':'tag-red';const l=roas>=8?'強力加碼':roas>=5?'維持':roas>=3?'觀察':roas>0?'降出價':'暫停?';return `<tr><td class="nm">${r.name}</td><td class="r">$${fmt(r.spend)}</td><td class="r" style="color:var(--teal)">$${fmt(r.sales)}</td><td class="r" style="font-weight:700;color:${roas>=6?'var(--green)':roas>=4?'var(--text)':roas>=2?'var(--amber)':'var(--red)'}">${roas?fd(roas)+'×':'—'}</td><td class="r">${r.conv||0}</td><td><span class="tag ${t}">${l}</span></td></tr>`;}).join('');
+}
+
+function renderDOW(){
+  document.getElementById('dow-grid').innerHTML=Array.from({length:7},(_,i)=>{const d=DOW_REF[i];const isToday=i===DOW;const col=d.roas>=6?'var(--green)':d.roas>=5?'var(--teal)':d.roas>=4?'var(--amber)':'var(--red)';return `<div class="dow-cell${isToday?' today':''}"><div class="dow-lbl">週${DOW_ZH[i]}${isToday?' ◀':''}</div><div class="dow-roas" style="color:${col}">${d.roas}×</div><div class="dow-n">${d.n}天均</div><div class="dow-bar-bg"><div class="dow-bar-fill" style="width:${Math.round(d.roas/8*100)}%;background:${col}"></div></div></div>`;}).join('');
+}
+
+function renderCountdown(){
+  const EVTS=[{day:18,name:'18 會員日',c:'var(--teal)'},{day:25,name:'商城狂購節',c:'var(--amber)'},{day:27,name:'禮享母親節',c:'var(--purple)'}];
+  const next=EVTS.find(e=>e.day>=TODAY)||EVTS[0];
+  const days=Math.max(next.day-TODAY,0);
+  document.getElementById('cd-card').innerHTML=`<div style="font-size:38px;font-weight:900;color:${next.c};line-height:1">${days===0?'今！':days}</div><div style="font-size:11px;color:var(--text2);margin-top:3px">${days===0?'今天是 '+next.name:'天後・'+next.name}</div>${days<=2?`<div class="ins ins-teal" style="margin-top:8px;font-size:11px;padding:7px 10px;">主力商品出價提高 20–25%</div>`:''}`;
+}
+
+function renderWeekEvents(){
+  const el=document.getElementById('week-events-card');
+  if(!el) return;
+  // 本週 4/16-4/22 重點
+  const weekEvts=[
+    {date:'4/16-17',name:'18會員日前置',tip:'主力商品提前拉高出價 20%，讓系統累積流量',col:'var(--teal)'},
+    {date:'4/18',name:'18 會員日',tip:'預算 $23,000，全天監控 ROAS，14:00 前未達 60% 再提出價',col:'var(--teal)',big:true},
+    {date:'4/19',name:'週日商城日',tip:'歷史 ROAS 5.46×，預算建議 $14,000',col:'var(--blue)'},
+    {date:'4/25',name:'商城狂購節',tip:'預算 $19,000，提前 3 天出價佈局',col:'var(--amber)'},
+    {date:'4/27-28',name:'禮享母親節',tip:'預算 $15,000，主打洗浴慕斯＋洗衣精組合',col:'var(--purple)'},
+  ];
+  el.innerHTML=weekEvts.map(e=>`
+    <div style="display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-bottom:1px solid var(--border);">
+      <div style="min-width:50px;font-size:10px;font-weight:700;color:${e.col};flex-shrink:0;">${e.date}</div>
+      <div>
+        <div style="font-size:12px;font-weight:${e.big?900:700};">${e.name}</div>
+        <div style="font-size:11px;color:var(--text2);">${e.tip}</div>
+      </div>
+    </div>`).join('');
+}
+
+// 競品記錄
+let compNotes=ld('dc5-comp',[]);
+function renderCompList(){
+  const el=document.getElementById('comp-list');
+  if(!el) return;
+  if(!compNotes.length){el.innerHTML='<div style="font-size:11px;color:var(--text3);">尚無記錄</div>';return;}
+  el.innerHTML=[...compNotes].reverse().slice(0,8).map((n,i)=>`
+    <div style="display:flex;gap:6px;align-items:flex-start;background:var(--card);border:1px solid var(--border);border-radius:6px;padding:6px 8px;">
+      <div style="flex:1;font-size:11px;color:var(--text2);line-height:1.5;">${n.text}</div>
+      <div style="font-size:10px;color:var(--text3);white-space:nowrap;">${n.date}</div>
+    </div>`).join('');
+}
+function addComp(){
+  const v=document.getElementById('comp-input').value.trim();
+  if(!v) return;
+  compNotes.push({text:v,date:now.toLocaleDateString('zh-TW',{month:'numeric',day:'numeric'})});
+  sv('dc5-comp',compNotes);
+  document.getElementById('comp-input').value='';
+  renderCompList();
+}
+
+function renderDefaultKPI(){
+  const plan=APR[TODAY]||{p:12000,s:3000};const ref=DOW_REF[DOW];
+  const apr4=adM['4月']||[];const spent=apr4.filter(d=>d.day<TODAY).reduce((s,d)=>s+(d.prodSpend||0)+(d.storeSpend||0),0);
+  document.getElementById('kpi-today').innerHTML=`
+    <div class="kpi" style="--kpi-color:var(--amber)"><div class="kpi-lbl">今日計畫預算</div><div class="kpi-val" style="color:var(--amber)">$${fmt(plan.p+plan.s)}</div><div class="kpi-sub">商品 $${fmt(plan.p)} + 賣場 $${fmt(plan.s)}</div></div>
+    <div class="kpi" style="--kpi-color:var(--blue)"><div class="kpi-lbl">週${DOW_ZH[DOW]}歷史ROAS</div><div class="kpi-val" style="color:var(--blue)">${ref?.roas||'—'}×</div><div class="kpi-sub">${ref?.n}天均值</div></div>
+    <div class="kpi" style="--kpi-color:var(--teal)"><div class="kpi-lbl">剩餘月預算</div><div class="kpi-val" style="color:var(--teal)">$${fmt(BUDGET_TOTAL-spent)}</div><div class="kpi-sub">已花 $${fmt(spent)}</div></div>
+    <div class="kpi"><div class="kpi-lbl">今日活動</div><div class="kpi-val" style="font-size:14px">${APR[TODAY]?.ev||'一般日'}</div><div class="kpi-sub">4月 ${TODAY} 日</div></div>`;
+}
+
+function buildAdvice(prod,pR,pSp,planProd){
+  const ref=DOW_REF[DOW]?.roas||5,diff=pR-ref;
+  const items=[];
+  if(diff>=1) items.push({c:'var(--green)',t:`超越歷史基準 +${diff.toFixed(2)}×`,d:`今日 ${fd(pR)}× 高於週${DOW_ZH[DOW]}均 ${ref}×，可適度提高出價延伸曝光。`});
+  else if(diff>=-0.5) items.push({c:'var(--blue)',t:`符合週${DOW_ZH[DOW]}歷史預期`,d:`今日 ${fd(pR)}× 接近均值 ${ref}×，正常運作。`});
+  else items.push({c:'var(--red)',t:`低於歷史基準 ${Math.abs(diff).toFixed(2)}×`,d:`建議檢查：①主力商品出價 ②廣告設定異常 ③流量品質`});
+  if(pSp<planProd*0.8) items.push({c:'var(--amber)',t:`預算執行率偏低 ${Math.round(pSp/planProd*100)}%`,d:`目標 $${fmt(planProd)}，實際 $${fmt(pSp)}。提高各商品出價上限。`});
+  const zero=prod.filter(r=>(!r.conv||r.conv===0)&&r.spend>300);
+  if(zero.length) items.push({c:'var(--red)',t:`${zero.length} 個商品廣告零轉換`,d:zero.slice(0,2).map(r=>r.name).join('、')+(zero.length>2?` 等`:'')+'，花費超$300仍零轉換，建議今日暫停。'});
+  const d18=18-TODAY;
+  if(d18===2) items.push({c:'var(--purple)',t:'18會員日前置—今天提升出價',d:'洗衣精1+1、剋菌液、食器清潔皂今日出價提高 20–25%。'});
+  if(d18===1) items.push({c:'var(--purple)',t:'明天是 18 會員日！最後確認',d:'① 預算設 $23,000 ② 出價已提升 ③ 庫存充足 ④ 優惠設定完成'});
+  if(d18===0) items.push({c:'var(--teal)',t:'今天是 18 會員日',d:'每 2 小時查看 ROAS。下午 14:00 前未達預算 60% 可進一步提高出價。'});
+  if(!items.length) items.push({c:'var(--blue)',t:'廣告今日無異常',d:'繼續維持目前設定。'});
+  return `<div class="analysis-box"><div class="ab-ttl">🤖 今日廣告建議</div><div class="ab-items">${items.map(i=>`<div class="ab-item"><div class="ab-dot" style="background:${i.c}"></div><div class="ab-text"><strong style="color:${i.c}">${i.t}：</strong>${i.d}</div></div>`).join('')}</div></div>`;
+}
+
+// ══════════════════════════════════
+// BUDGET CALENDAR
+// ══════════════════════════════════
+// 商品廣告品項設定（日預算比例 + 目標 ROAS）
+// weight = 占當日商品廣告總預算的比例（平日）
+const PROD_BUDGET_PLAN=[
+  {name:'真濃縮洗衣精 400ml', key:'洗衣精400', color:'#0D9488', weight:0.27, targetRoas:6.0, minRoas:4.0, note:'主力爆款'},
+  {name:'真濃縮洗衣精 800ml', key:'洗衣精800', color:'#0EA5A1', weight:0.20, targetRoas:5.5, minRoas:3.5, note:'大容量款'},
+  {name:'剋菌液 300ml',        key:'剋菌液',   color:'#2563EB', weight:0.17, targetRoas:5.5, minRoas:3.5, note:'高頻消耗品'},
+  {name:'洗浴慕斯',            key:'洗浴慕斯', color:'#7C3AED', weight:0.16, targetRoas:4.5, minRoas:3.0, note:'德國認證敏感肌'},
+  {name:'食器清潔皂',          key:'食器清潔', color:'#D97706', weight:0.11, targetRoas:4.0, minRoas:2.5, note:'入門品/日用'},
+  {name:'護手霜',              key:'護手霜',   color:'#EA580C', weight:0.06, targetRoas:3.5, minRoas:2.0, note:'季節商品'},
+  {name:'組合/特惠包',         key:'組合',     color:'#059669', weight:0.03, targetRoas:6.0, minRoas:4.0, note:'活動時拉高'},
+];
+const STORE_BUDGET_TOTAL=100000;
+const PROD_BUDGET_TOTAL=350000;
+
+function renderBudget(){
+  const apr4=adM['4月']||[];
+  const filled=apr4.filter(d=>d.prodSpend>0);
+  const spentProd=filled.reduce((s,d)=>s+(d.prodSpend||0),0);
+  const spentStore=filled.reduce((s,d)=>s+(d.storeSpend||0),0);
+  const spent=spentProd+spentStore;
+  const rem=BUDGET_TOTAL-spent;
+  const dLeft=30-filled.length;
+  const dDone=filled.length;
+  const avgRoas=filled.length?filled.reduce((s,d)=>s+(d.prodRoas||0),0)/filled.length:0;
+
+  // KPI
+  document.getElementById('budget-kpi').innerHTML=`
+    <div class="kpi" style="--kpi-color:var(--text3)">
+      <div class="kpi-lbl">整月預算</div><div class="kpi-val">$450,000</div>
+      <div class="kpi-sub">商品 $350K + 賣場 $100K</div>
+    </div>
+    <div class="kpi" style="--kpi-color:var(--amber)">
+      <div class="kpi-lbl">已花費（${dDone}天）</div>
+      <div class="kpi-val" style="color:var(--amber)">$${fmt(spent)}</div>
+      <div class="kpi-sub">${(spent/BUDGET_TOTAL*100).toFixed(1)}% 已用・日均 $${fmt(Math.round(spent/Math.max(dDone,1)))}</div>
+      <div class="prog"><div class="prog-bar" style="width:${Math.min(spent/BUDGET_TOTAL*100,100)}%;background:var(--amber)"></div></div>
+    </div>
+    <div class="kpi" style="--kpi-color:var(--teal)">
+      <div class="kpi-lbl">剩餘（${dLeft}天）</div>
+      <div class="kpi-val" style="color:var(--teal)">$${fmt(rem)}</div>
+      <div class="kpi-sub">日均需 $${fmt(Math.round(rem/Math.max(dLeft,1)))}</div>
+    </div>
+    <div class="kpi" style="--kpi-color:${avgRoas>=5?'var(--green)':avgRoas>=3?'var(--amber)':'var(--red)'}">
+      <div class="kpi-lbl">4月商品 ROAS 均</div>
+      <div class="kpi-val" style="color:${avgRoas>=5?'var(--green)':avgRoas>=3?'var(--amber)':'var(--red)'}">${dDone?fd(avgRoas)+'×':'—'}</div>
+      <div class="kpi-sub">${dDone}天均值</div>
+    </div>`;
+
+  // 比例圓餅圖
+  const planProdPct=Math.round(PROD_BUDGET_TOTAL/BUDGET_TOTAL*100);
+  const planStorePct=100-planProdPct;
+  const actProdPct=spent?Math.round(spentProd/spent*100):planProdPct;
+  const actStorePct=spent?100-actProdPct:planStorePct;
+  if(window._cBS) window._cBS.destroy();
+  window._cBS=new Chart(document.getElementById('c-budget-split'),{
+    type:'doughnut',
+    data:{labels:['商品廣告','賣場廣告'],datasets:[{data:[spentProd||PROD_BUDGET_TOTAL,spentStore||STORE_BUDGET_TOTAL],backgroundColor:['#0D9488','#2563EB'],borderWidth:0,hoverOffset:4}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'62%',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.label}: $${fmt(c.parsed)} (${Math.round(c.parsed/(spentProd+spentStore||BUDGET_TOTAL)*100)}%)`}}}},
+  });
+  document.getElementById('budget-split-center').innerHTML=`
+    <div style="font-size:10px;color:var(--text3);">${spent?'實際':'計畫'}</div>
+    <div style="font-size:14px;font-weight:900;color:var(--teal)">${spent?actProdPct:planProdPct}%</div>
+    <div style="font-size:9px;color:var(--text3);">商品</div>`;
+  document.getElementById('budget-split-legend').innerHTML=`
+    <div style="margin-bottom:10px;">
+      <div style="display:flex;align-items:center;gap:7px;margin-bottom:5px;">
+        <div style="width:10px;height:10px;border-radius:2px;background:#0D9488;flex-shrink:0;"></div>
+        <div><div style="font-size:12px;font-weight:700;">商品廣告</div><div style="font-size:11px;color:var(--text2);">${spent?'實際 $'+fmt(spentProd)+' ('+actProdPct+'%)':'計畫 $'+fmt(PROD_BUDGET_TOTAL)+' ('+planProdPct+'%)'}</div></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:7px;">
+        <div style="width:10px;height:10px;border-radius:2px;background:#2563EB;flex-shrink:0;"></div>
+        <div><div style="font-size:12px;font-weight:700;">賣場廣告</div><div style="font-size:11px;color:var(--text2);">${spent?'實際 $'+fmt(spentStore)+' ('+actStorePct+'%)':'計畫 $'+fmt(STORE_BUDGET_TOTAL)+' ('+planStorePct+'%)'}</div></div>
+      </div>
+    </div>
+    <div style="font-size:10px;color:var(--text3);padding:7px 9px;background:var(--gray-lt);border-radius:6px;line-height:1.6;">
+      <strong>策略說明：</strong>商品廣告 77.8% 主攻搜尋需求流量、賣場廣告 22.2% 強化品牌曝光與追蹤再行銷
+    </div>`;
+
+  // ROAS 走勢迷你圖
+  if(apr4.length){
+    if(window._cCM) window._cCM.destroy();
+    window._cCM=new Chart(document.getElementById('c-cal-mini'),{type:'line',data:{labels:apr4.map(d=>`${d.day}`),datasets:[
+      {data:apr4.map(d=>d.prodRoas||null),borderColor:'#0D9488',backgroundColor:'rgba(13,148,136,0.08)',borderWidth:2,pointRadius:2,fill:true,tension:0.3,spanGaps:true,label:'商品'},
+      {data:apr4.map(d=>d.storeRoas||null),borderColor:'#2563EB',backgroundColor:'rgba(37,99,235,0.05)',borderWidth:1.5,pointRadius:2,fill:true,tension:0.3,spanGaps:true,label:'賣場'},
+      {data:apr4.map(d=>DOW_REF[new Date(2026,3,d.day).getDay()]?.roas||null),borderColor:'#CBD5E1',borderWidth:1.5,borderDash:[4,3],pointRadius:0,fill:false,label:'基準'},
+    ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{font:{size:10},boxWidth:8,padding:8}},tooltip:{enabled:false}},scales:{y:{min:0,ticks:{callback:v=>v+'×',font:{size:9},color:'#94A3B8'},grid:{color:'rgba(0,0,0,0.04)'}},x:{ticks:{font:{size:9},color:'#94A3B8'},grid:{display:false}}}}});
+  }
+
+  // ── 商品日預算表（核心邏輯）──────────────────────
+  // 從 todayAll 比對品項名稱，取得今日實際數據
+  const todayProd=todayAll?todayAll.filter(r=>r.adType==='商品廣告'):[];
+  const todayProdMap={}; // key: name fragment
+  todayProd.forEach(r=>{todayProdMap[r.name]=r;});
+
+  // 為每個品項找最匹配的 todayAll 數據
+  function findActual(p){
+    if(!todayProd.length) return null;
+    const match=todayProd.find(r=>r.name.includes(p.key)||p.key.split('').slice(0,3).every(c=>r.name.includes(c)));
+    return match||null;
+  }
+
+  // 明日建議預算計算：ROAS 高→加碼，低→縮預算
+  function calcNextBudget(plan, actual, targetRoas, minRoas){
+    if(!actual) return plan; // 無數據維持計畫
+    const roas=actual.spend>0?actual.sales/actual.spend:0;
+    if(roas<=0) return Math.round(plan*0.5);       // 零轉換 砍半
+    if(roas>=targetRoas*1.2) return Math.round(plan*1.3); // 遠超目標 +30%
+    if(roas>=targetRoas)     return Math.round(plan*1.15); // 達標 +15%
+    if(roas>=minRoas)        return Math.round(plan*0.9);  // 低於目標但可接受 -10%
+    return Math.round(plan*0.6);                           // 低於最低線 -40%
+  }
+
+  const todayPlanProd=APR[TODAY]?.p||11000;
+  const hasActual=todayProd.length>0;
+
+  // header 說明
+  document.getElementById('prod-budget-header').innerHTML=hasActual
+    ? `今日實際數據已載入・依成效計算 <strong style="color:var(--teal)">明日建議預算</strong>，今日商品廣告計畫 <strong>$${fmt(todayPlanProd)}</strong>`
+    : `未匯入今日 CSV・顯示今日計畫預算（共 <strong>$${fmt(todayPlanProd)}</strong>）・匯入數據後自動計算明日建議`;
+
+  const rows=PROD_BUDGET_PLAN.map((p,i)=>{
+    const planAmt=Math.round(todayPlanProd*p.weight);
+    const act=findActual(p);
+    const actSpend=act?.spend||0;
+    const actSales=act?.sales||0;
+    const actRoas=actSpend>0?actSales/actSpend:0;
+    const actConv=act?.conv||0;
+    const nextAmt=calcNextBudget(planAmt,act,p.targetRoas,p.minRoas);
+
+    // 顏色邏輯
+    const roasCol=!act?'var(--text3)':actRoas>=p.targetRoas?'var(--green)':actRoas>=p.minRoas?'var(--amber)':'var(--red)';
+    const nextCol=nextAmt>planAmt?'var(--teal)':nextAmt<planAmt?'var(--red)':'var(--text2)';
+    const nextLabel=!act?'維持計畫':nextAmt>planAmt*1.2?'加碼▲':nextAmt>planAmt?'小加▲':nextAmt<planAmt*0.7?'大縮▼':nextAmt<planAmt?'小縮▼':'維持';
+
+    // 進度條：實際/計畫 比例
+    const barActW=planAmt>0?Math.min(actSpend/planAmt*100,100):0;
+    const barPlanW=100;
+
+    return `<div style="padding:10px 0;border-bottom:1px solid var(--border);${i===PROD_BUDGET_PLAN.length-1?'border-bottom:none;':''}">
+      <!-- 品項名稱 + 備注 -->
+      <div style="display:flex;align-items:center;gap:7px;margin-bottom:7px;">
+        <div style="width:9px;height:9px;border-radius:2px;background:${p.color};flex-shrink:0;"></div>
+        <div style="flex:1;min-width:0;">
+          <span style="font-size:12px;font-weight:700;">${p.name}</span>
+          <span style="font-size:10px;color:var(--text3);margin-left:6px;">${p.note}</span>
+        </div>
+        <span style="font-size:10px;color:var(--text3);">占比 ${Math.round(p.weight*100)}%</span>
+      </div>
+      <!-- 數字欄 -->
+      <div style="display:grid;grid-template-columns:repeat(${hasActual?5:3},1fr);gap:6px;margin-bottom:7px;">
+        <div style="text-align:center;">
+          <div style="font-size:10px;color:var(--text3);margin-bottom:2px;">今日計畫</div>
+          <div style="font-size:14px;font-weight:900;">$${fmt(planAmt)}</div>
+        </div>
+        ${hasActual?`
+        <div style="text-align:center;">
+          <div style="font-size:10px;color:var(--text3);margin-bottom:2px;">今日實際</div>
+          <div style="font-size:14px;font-weight:900;color:${actSpend>0?'var(--text)':'var(--text3)'};">${actSpend>0?'$'+fmt(actSpend):'—'}</div>
+        </div>
+        <div style="text-align:center;">
+          <div style="font-size:10px;color:var(--text3);margin-bottom:2px;">今日 ROAS</div>
+          <div style="font-size:14px;font-weight:900;color:${roasCol};">${actRoas>0?fd(actRoas)+'×':'—'}</div>
+          <div style="font-size:9px;color:var(--text3);">目標 ${fd(p.targetRoas)}×</div>
+        </div>
+        <div style="text-align:center;">
+          <div style="font-size:10px;color:var(--text3);margin-bottom:2px;">轉換 / 銷售</div>
+          <div style="font-size:12px;font-weight:700;color:var(--teal);">${actConv} 筆</div>
+          <div style="font-size:10px;color:var(--text3);">${actSales>0?'$'+fmt(actSales):'—'}</div>
+        </div>
+        `:''}
+        <div style="text-align:center;">
+          <div style="font-size:10px;color:var(--text3);margin-bottom:2px;">明日建議</div>
+          <div style="font-size:14px;font-weight:900;color:${nextCol};">$${fmt(nextAmt)}</div>
+          <div style="font-size:9px;font-weight:700;color:${nextCol};">${nextLabel}</div>
+        </div>
+      </div>
+      <!-- 進度條：計畫底色 + 實際疊加 -->
+      <div style="position:relative;height:6px;background:${p.color}1A;border-radius:3px;overflow:hidden;">
+        ${hasActual&&actSpend>0?`<div style="position:absolute;left:0;top:0;height:100%;width:${barActW}%;background:${p.color};border-radius:3px;transition:width .4s ease;opacity:0.85;"></div>`:`<div style="position:absolute;left:0;top:0;height:100%;width:100%;background:${p.color};border-radius:3px;opacity:0.25;"></div>`}
+      </div>
+      ${hasActual&&actSpend>0?`<div style="font-size:9px;color:var(--text3);margin-top:3px;text-align:right;">${Math.round(barActW)}% 執行</div>`:''}
+    </div>`;
+  });
+
+  document.getElementById('prod-budget-table').innerHTML=rows.join('');
+
+  // 月曆
+  document.getElementById('cal-hdr').innerHTML=['日','一','二','三','四','五','六'].map(d=>`<div class="cal-hd">${d}</div>`).join('');
+  const MAX=26000,cells=[];
+  for(let i=0;i<3;i++) cells.push({empty:true});
+  for(let d=1;d<=30;d++){
+    const plan=APR[d]||{p:10000,s:2000,ev:''};
+    const act=apr4.find(x=>x.day===d);
+    const pV=act?act.prodSpend:plan.p,sV=act?act.storeSpend:plan.s;
+    const roas=act?.prodRoas,rC=roas?roas>=6?'var(--green)':roas>=4?'var(--blue)':roas>=2?'var(--amber)':'var(--red)':'var(--text3)';
+    cells.push({d,plan,act,isToday:d===TODAY,isPast:d<TODAY,pV,sV,pP:Math.min(pV/MAX*100,100),sP:Math.min(sV/MAX*100,100),pC:act?'#0D9488':'rgba(13,148,136,0.3)',sC:act?'#2563EB':'rgba(37,99,235,0.25)',roas,rC,hasEv:!!plan.ev});
+  }
+  document.getElementById('cal-grid').innerHTML=cells.map(c=>{
+    if(c.empty) return '<div class="cal-cell empty"></div>';
+    const cls=['cal-cell',c.isToday?'is-today':'',c.isPast?'is-past':'',c.hasEv?'has-ev':''].filter(Boolean).join(' ');
+    return `<div class="${cls}" onclick="showPop(event,${c.d})"><div class="cal-day">${c.d}${c.isToday?' ◀':''}</div>${c.plan.ev?`<div class="cal-ev-tag">${c.plan.ev.substring(0,5)}</div>`:''}<div class="cal-bars"><div class="cal-bar" style="background:${c.pC};width:${c.pP}%"></div><div class="cal-bar" style="background:${c.sC};width:${c.sP}%"></div></div><div class="cal-amt" style="color:${c.act?'var(--text)':'var(--text3)'}">$${fmt(c.pV+c.sV)}</div>${c.roas?`<div class="cal-roas" style="color:${c.rC}">${fd(c.roas)}×</div>`:''}</div>`;
+  }).join('');
+}
+
+let _selCell=null;
+function showPop(e,day){
+  e.stopPropagation();
+  const plan=APR[day]||{p:10000,s:2000,ev:''};
+  const act=(adM['4月']||[]).find(d=>d.day===day);
+  const dow=new Date(2026,3,day).getDay(),ref=DOW_REF[dow]?.roas||5;
+  const isToday=day===TODAY;
+  const prodItems=PROD_BUDGET_PLAN.map(p=>({
+    name:p.name,color:p.color,
+    planAmt:Math.round(plan.p*p.weight),
+  }));
+  const pop=document.getElementById('cal-pop');
+  document.getElementById('pop-content').innerHTML=`
+    <div style="font-size:13px;font-weight:700;margin-bottom:10px">4/${day}（週${DOW_ZH[dow]}）${plan.ev?' · '+plan.ev:''}</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+      <div>
+        <div style="font-size:10px;color:var(--text3);margin-bottom:2px">商品廣告</div>
+        <div style="font-size:17px;font-weight:900;color:${act?'var(--teal)':'var(--text3)'}">${act?'$'+fmt(act.prodSpend):'計畫 $'+fmt(plan.p)}</div>
+      </div>
+      <div>
+        <div style="font-size:10px;color:var(--text3);margin-bottom:2px">商品 ROAS vs 基準</div>
+        <div style="font-size:17px;font-weight:900;color:${act?.prodRoas?act.prodRoas>=ref?'var(--green)':'var(--amber)':'var(--text3)'}">${act?.prodRoas?fd(act.prodRoas)+'×':'—'}</div>
+        <div style="font-size:10px;color:var(--text3)">週${DOW_ZH[dow]}基準 ${ref}×</div>
+      </div>
+    </div>
+    <div style="font-size:11px;color:var(--text2);display:flex;justify-content:space-between;padding:5px 0;border-top:1px solid var(--border)">
+      <span>賣場廣告</span><span style="font-weight:700">${act?'實際 $'+fmt(act.storeSpend||0)+(act.storeRoas?' ('+fd(act.storeRoas)+'×)':''):'計畫 $'+fmt(plan.s)}</span>
+    </div>
+    <div style="font-size:10px;font-weight:700;color:var(--text3);margin:10px 0 5px;">商品廣告品項日預算（計畫 $${fmt(plan.p)}）</div>
+    ${prodItems.map(p=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:3px 0;">
+      <div style="display:flex;align-items:center;gap:5px;">
+        <div style="width:7px;height:7px;border-radius:1px;background:${p.color};flex-shrink:0;"></div>
+        <span style="font-size:11px;color:var(--text2);">${p.name}</span>
+      </div>
+      <span style="font-size:11px;font-weight:700;">$${fmt(p.planAmt)}</span>
+    </div>`).join('')}
+    <div style="font-size:10px;color:var(--text3);margin-top:6px;padding-top:6px;border-top:1px dashed var(--border);">合計（商品+賣場）：<strong style="color:var(--text)">$${fmt(plan.p+plan.s)}</strong></div>`;
+  const rect=e.currentTarget.getBoundingClientRect();
+  let left=rect.right+8,top=rect.top;
+  if(left+270>window.innerWidth-16) left=rect.left-270-8;
+  if(top+420>window.innerHeight-16) top=window.innerHeight-420-16;
+  pop.style.left=Math.max(8,left)+'px';pop.style.top=Math.max(60,top)+'px';
+  pop.style.width='270px';
+  pop.classList.add('show');
+}
+function closePop(){document.getElementById('cal-pop').classList.remove('show');}
+document.addEventListener('click',e=>{if(!e.target.closest('.cal-cell')&&!e.target.closest('.pop')) closePop();});
+
+// ══════════════════════════════════
+// 廣告成效報表
+// ══════════════════════════════════
+function renderAdReport(tab){
+  ({annual:renderAdAnnual,quarter:renderAdQuarter,monthly:()=>renderAdMonthly(tabStates.adMonth||'4月'),weekly:renderAdWeekly})[tab]?.();
+}
+
+function selectAdMonth(m,el){
+  document.querySelectorAll('#ad-monthly .btn').forEach(b=>{b.style.background='var(--gray-lt)';b.style.color='var(--text2)';});
+  el.style.background='var(--teal)';el.style.color='#fff';
+  tabStates.adMonth=m;renderAdMonthly(m);
+}
+
+function renderAdAnnual(){
+  const months=['1月','2月','3月','4月'];
+  const mData=months.map(m=>{
+    const d=getShopeeMonth(m)||{};
+    const rows=adM[m]||[];
+    const filled=rows.filter(r=>r.prodSpend>0);
+    const prodSpend=filled.reduce((s,r)=>s+(r.prodSpend||0),0);
+    const storeSpend=filled.reduce((s,r)=>s+(r.storeSpend||0),0);
+    const prodRoas=prodSpend&&filled.reduce((s,r)=>s+(r.prodSales||0),0)?filled.reduce((s,r)=>s+(r.prodSales||0),0)/prodSpend:0;
+    const storeRoas=storeSpend&&filled.reduce((s,r)=>s+(r.storeSales||0),0)?filled.reduce((s,r)=>s+(r.storeSales||0),0)/storeSpend:0;
+    return {m,prodSpend,storeSpend,totalAd:prodSpend+storeSpend,prodRoas,storeRoas,revenue:d.revenue||0};
+  });
+  const totalAd=mData.reduce((s,d)=>s+d.totalAd,0);
+  const totalProdAd=mData.reduce((s,d)=>s+d.prodSpend,0);
+  const totalStoreAd=mData.reduce((s,d)=>s+d.storeSpend,0);
+  const avgProdRoas=mData.filter(d=>d.prodRoas).reduce((s,d)=>s+d.prodRoas,0)/Math.max(mData.filter(d=>d.prodRoas).length,1);
+  const avgStoreRoas=mData.filter(d=>d.storeRoas).reduce((s,d)=>s+d.storeRoas,0)/Math.max(mData.filter(d=>d.storeRoas).length,1);
+
+  document.getElementById('ad-annual-kpi').innerHTML=`
+    <div class="kpi" style="--kpi-color:var(--amber)"><div class="kpi-lbl">年廣告總花費</div><div class="kpi-val" style="color:var(--amber)">$${fmt(totalAd)}</div><div class="kpi-sub">商品 $${fmt(totalProdAd)} + 賣場 $${fmt(totalStoreAd)}</div></div>
+    <div class="kpi" style="--kpi-color:var(--teal)"><div class="kpi-lbl">商品廣告ROAS均</div><div class="kpi-val" style="color:var(--teal)">${fd(avgProdRoas)}×</div><div class="kpi-sub">花費 $${fmt(totalProdAd)}</div></div>
+    <div class="kpi" style="--kpi-color:${avgStoreRoas>=2?'var(--blue)':'var(--red)'}"><div class="kpi-lbl">賣場廣告ROAS均</div><div class="kpi-val" style="color:${avgStoreRoas>=2?'var(--blue)':'var(--red)'}">${fd(avgStoreRoas)}×</div><div class="kpi-sub">花費 $${fmt(totalStoreAd)}</div></div>
+    <div class="kpi"><div class="kpi-lbl">商品廣告預算占比</div><div class="kpi-val" style="font-size:18px">${totalAd?(totalProdAd/totalAd*100).toFixed(1):'—'}%</div><div class="kpi-sub">賣場 ${totalAd?(totalStoreAd/totalAd*100).toFixed(1):'—'}%</div></div>`;
+
+  if(window._cART) window._cART.destroy();
+  window._cART=newChart('c-ad-roas-trend','line',{labels:months,datasets:[
+    {label:'商品廣告ROAS',data:mData.map(d=>d.prodRoas||null),borderColor:'#0D9488',backgroundColor:'rgba(13,148,136,0.08)',borderWidth:2.5,pointRadius:5,fill:true,tension:0.3,spanGaps:true},
+    {label:'賣場廣告ROAS',data:mData.map(d=>d.storeRoas||null),borderColor:'#2563EB',borderWidth:2,pointRadius:4,fill:false,tension:0.3,spanGaps:true},
+  ]},{y:{min:0,ticks:{callback:v=>v+'×'}}});
+
+  if(window._cASS) window._cASS.destroy();
+  window._cASS=newChart('c-ad-spend-sales','bar',{labels:months,datasets:[
+    {label:'商品廣告',data:mData.map(d=>d.prodSpend),backgroundColor:'rgba(13,148,136,0.75)',borderRadius:4,stack:'a'},
+    {label:'賣場廣告',data:mData.map(d=>d.storeSpend),backgroundColor:'rgba(37,99,235,0.6)',borderRadius:4,stack:'a'},
+  ]},{x:{stacked:true},y:{stacked:true,ticks:{callback:v=>'$'+(v/10000).toFixed(0)+'萬'}}});
+
+  const storeRoasWarn=avgStoreRoas<2;
+  const roasTrend=mData[3].prodRoas&&mData[2].prodRoas?mData[3].prodRoas-mData[2].prodRoas:null;
+  document.getElementById('ad-annual-analysis').innerHTML=buildAnalysis('蝦皮廣告成效年報',{
+    ok:[
+      avgProdRoas>=5?`商品廣告年均 ROAS ${fd(avgProdRoas)}×，廣告效益穩定`:'',
+      totalProdAd/totalAd>0.7?`商品廣告占總預算 ${(totalProdAd/totalAd*100).toFixed(0)}%，資源配置合理`:'',
+      roasTrend!==null&&roasTrend>0?`4月商品廣告 ROAS 較3月提升 +${fd(roasTrend)}×，呈上升趨勢`:'',
+    ].filter(Boolean),
+    warn:[
+      storeRoasWarn?`賣場廣告年均 ROAS 僅 ${fd(avgStoreRoas)}×，長期效益偏低`:'',
+      roasTrend!==null&&roasTrend<0?`4月商品廣告 ROAS 較3月下滑 ${fd(Math.abs(roasTrend))}×，需關注趨勢`:'',
+    ].filter(Boolean),
+    next:[
+      `賣場廣告建議縮減至 $1,000-1,500/日，節省預算移往商品廣告主力品項`,
+      `商品廣告聚焦 ROAS ≥ 5× 的品項加碼，低於 3× 的品項設定觀察期後停投`,
+      `下半年重要節點：5月520、6月端午節提前 2 週開始廣告暖場`,
+    ],
+  });
+
+  document.getElementById('ad-annual-tbody').innerHTML=mData.map(d=>`<tr>
+    <td style="font-weight:700">${d.m}</td>
+    <td><span class="tag tag-teal">蝦皮</span></td>
+    <td class="r">$${fmt(d.prodSpend)}</td>
+    <td class="r" style="color:var(--teal)">$${fmt(d.revenue)}</td>
+    <td class="r ${d.prodRoas>=5?'good':d.prodRoas>=3?'warn':'bad'}">${d.prodRoas?fd(d.prodRoas)+'×':'—'}</td>
+    <td class="r" style="color:var(--text2)">${d.revenue?'100%':'—'}</td>
+  </tr>`).join('');
+}
+
+function renderAdQuarter(){
+  const qData=(months)=>{
+    const rows=months.flatMap(m=>(adM[m]||[]).filter(r=>r.prodSpend>0));
+    const prodSpend=rows.reduce((s,r)=>s+(r.prodSpend||0),0);
+    const storeSpend=rows.reduce((s,r)=>s+(r.storeSpend||0),0);
+    const prodSales=rows.reduce((s,r)=>s+(r.prodSales||0),0);
+    const storeSales=rows.reduce((s,r)=>s+(r.storeSales||0),0);
+    const revenue=prodSales+storeSales;
+    const target=months.reduce((s,m)=>s+(SHOPEE_DEFAULT[m]?.target||0),0);
+    return {prodSpend,storeSpend,totalAd:prodSpend+storeSpend,prodRoas:prodSpend?prodSales/prodSpend:0,storeRoas:storeSpend?storeSales/storeSpend:0,revenue,target};
+  };
+  const q1=qData(['1月','2月','3月']),q2=qData(['4月']);
+  const roasChange=q2.prodRoas-q1.prodRoas;
+
+  document.getElementById('ad-quarter-kpi').innerHTML=`
+    <div class="kpi" style="--kpi-color:var(--gray)"><div class="kpi-lbl">Q1 廣告花費</div><div class="kpi-val">$${fmt(q1.totalAd)}</div><div class="kpi-sub">商品 $${fmt(q1.prodSpend)} 賣場 $${fmt(q1.storeSpend)}</div></div>
+    <div class="kpi" style="--kpi-color:var(--teal)"><div class="kpi-lbl">Q2 廣告花費（迄今）</div><div class="kpi-val" style="color:var(--teal)">$${fmt(q2.totalAd)}</div><div class="kpi-sub">商品 $${fmt(q2.prodSpend)} 賣場 $${fmt(q2.storeSpend)}</div></div>
+    <div class="kpi" style="--kpi-color:${roasChange>=0?'var(--green)':'var(--red)'}"><div class="kpi-lbl">商品ROAS季比</div><div class="kpi-val" style="color:${roasChange>=0?'var(--green)':'var(--red)'}">${roasChange>=0?'▲':'▼'} ${Math.abs(roasChange).toFixed(2)}×</div><div class="kpi-sub">Q1 ${fd(q1.prodRoas)}× → Q2 ${fd(q2.prodRoas)}×</div></div>
+    <div class="kpi" style="--kpi-color:${q1.storeRoas>=2?'var(--blue)':'var(--red)'}"><div class="kpi-lbl">賣場ROAS</div><div class="kpi-val" style="color:${q1.storeRoas>=2?'var(--blue)':'var(--red)'}">${fd(q1.storeRoas)}×</div><div class="kpi-sub">Q1均值</div></div>`;
+
+  if(window._cAQR) window._cAQR.destroy();
+  window._cAQR=newChart('c-ad-q-roas','bar',{labels:['Q1 商品廣告','Q1 賣場廣告','Q2 商品廣告','Q2 賣場廣告'],datasets:[{label:'廣告ROAS',data:[q1.prodRoas,q1.storeRoas,q2.prodRoas,q2.storeRoas],backgroundColor:['rgba(13,148,136,0.8)','rgba(37,99,235,0.65)','rgba(13,148,136,0.45)','rgba(37,99,235,0.35)'],borderRadius:5}]},{y:{min:0,ticks:{callback:v=>v+'×'}}});
+
+  if(window._cAQS) window._cAQS.destroy();
+  window._cAQS=new Chart(document.getElementById('c-ad-q-spend'),{type:'doughnut',data:{labels:['Q1商品','Q1賣場','Q2商品','Q2賣場'],datasets:[{data:[q1.prodSpend,q1.storeSpend,q2.prodSpend,q2.storeSpend],backgroundColor:['#0D9488','#2563EB','rgba(13,148,136,0.4)','rgba(37,99,235,0.35)'],borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,cutout:'52%',plugins:{legend:{position:'bottom',labels:{font:{size:10},boxWidth:9,padding:8}},tooltip:{callbacks:{label:c=>`${c.label}: $${fmt(c.parsed)}`}}}}});
+
+  document.getElementById('ad-quarter-analysis').innerHTML=buildAnalysis('蝦皮廣告成效季報',{
+    ok:[
+      q1.prodRoas>=5?`Q1 商品廣告均 ROAS ${fd(q1.prodRoas)}×，廣告效益良好`:'',
+      roasChange>0?`Q2 商品廣告 ROAS ${fd(q2.prodRoas)}× 優於 Q1，效率提升中`:'',
+    ].filter(Boolean),
+    warn:[
+      q1.storeRoas<2?`Q1 賣場廣告均 ROAS 僅 ${fd(q1.storeRoas)}×，效益持續偏低，建議縮減`:'',
+      roasChange<-0.5?`Q2 商品廣告 ROAS 較 Q1 下滑 ${fd(Math.abs(roasChange))}×，需檢視競爭環境與出價策略`:'',
+    ].filter(Boolean),
+    next:[
+      `Q2 賣場廣告預算建議維持 $1,000-1,500/日，重點守住品牌關鍵字`,
+      `Q2 商品廣告重點：4/18（+$11,000）、4/25（+$7,000）、4/27-28（+$3,000）預算加碼`,
+      `Q3 廣告規劃建議提前 3 週布局重要節點（6/1 週年慶、6/11 端午節）`,
+    ],
+  });
+}
+
+function renderAdMonthly(month){
+  const apr=adM[month]||[];
+  const filled=apr.filter(d=>d.prodSpend>0);
+  if(!filled.length){document.getElementById('ad-monthly-kpi').innerHTML='<div class="ins ins-info" style="grid-column:1/-1">請上傳蝦皮廣告成效表 Excel</div>';return;}
+  const prodSpend=filled.reduce((s,d)=>s+(d.prodSpend||0),0);
+  const prodSales=filled.reduce((s,d)=>s+(d.prodSales||0),0);
+  const storeSpend=filled.reduce((s,d)=>s+(d.storeSpend||0),0);
+  const storeSales=filled.reduce((s,d)=>s+(d.storeSales||0),0);
+  const prodRoas=prodSpend?prodSales/prodSpend:0;
+  const storeRoas=storeSpend?storeSales/storeSpend:0;
+  const evDays=filled.filter(d=>d.ev);
+  const nmDays=filled.filter(d=>!d.ev);
+  const evRoas=evDays.length?evDays.reduce((s,d)=>s+(d.prodSales||0),0)/Math.max(evDays.reduce((s,d)=>s+(d.prodSpend||0),0),1):0;
+  const nmRoas=nmDays.length?nmDays.reduce((s,d)=>s+(d.prodSales||0),0)/Math.max(nmDays.reduce((s,d)=>s+(d.prodSpend||0),0),1):0;
+  document.getElementById('ad-monthly-kpi').innerHTML=`
+    <div class="kpi" style="--kpi-color:var(--teal)"><div class="kpi-lbl">商品廣告銷售</div><div class="kpi-val" style="color:var(--teal)">$${fmt(prodSales)}</div><div class="kpi-sub">花費 $${fmt(prodSpend)}</div></div>
+    <div class="kpi" style="--kpi-color:var(--green)"><div class="kpi-lbl">商品廣告ROAS</div><div class="kpi-val" style="color:var(--green)">${fd(prodRoas)}×</div><div class="kpi-sub">${filled.length} 天均</div></div>
+    <div class="kpi" style="--kpi-color:var(--blue)"><div class="kpi-lbl">賣場廣告ROAS</div><div class="kpi-val" style="color:${storeRoas>=2?'var(--blue)':'var(--red)'}">${fd(storeRoas)}×</div><div class="kpi-sub">花費 $${fmt(storeSpend)}</div></div>
+    <div class="kpi"><div class="kpi-lbl">活動日 vs 一般日</div><div class="kpi-val" style="font-size:14px">${fd(evRoas)}× vs ${fd(nmRoas)}×</div><div class="kpi-sub">提升 ${nmRoas>0?fd(evRoas/nmRoas):'—'}×</div></div>`;
+  if(window._cAMR) window._cAMR.destroy();
+  window._cAMR=newChart('c-ad-monthly-roas','line',{labels:filled.map(d=>`${d.day}`),datasets:[{label:'商品ROAS',data:filled.map(d=>d.prodRoas||null),borderColor:'#0D9488',backgroundColor:'rgba(13,148,136,0.08)',borderWidth:2,pointRadius:3,fill:true,tension:0.3,spanGaps:true},{label:'週別基準',data:filled.map(d=>DOW_REF[new Date(2026,month==='3月'?2:3,d.day).getDay()]?.roas||null),borderColor:'#CBD5E1',borderWidth:1.5,borderDash:[4,3],pointRadius:0,fill:false}]},{y:{min:0,ticks:{callback:v=>v+'×'}}});
+  if(window._cAMS) window._cAMS.destroy();
+  window._cAMS=newChart('c-ad-monthly-split','bar',{labels:filled.map(d=>`${d.day}`),datasets:[{label:'商品廣告',data:filled.map(d=>d.prodSpend||0),backgroundColor:'rgba(13,148,136,0.7)',borderRadius:3,stack:'a'},{label:'賣場廣告',data:filled.map(d=>d.storeSpend||0),backgroundColor:'rgba(37,99,235,0.55)',borderRadius:3,stack:'a'}]},{x:{stacked:true},y:{stacked:true,ticks:{callback:v=>'$'+v}}});
+  document.getElementById('ad-monthly-tbody').innerHTML=filled.map(d=>{const pC=d.prodRoas?d.prodRoas>=6?'var(--green)':d.prodRoas>=4?'var(--text)':'var(--amber)':'var(--text3)';const sC=d.storeRoas?d.storeRoas>=3?'var(--green)':d.storeRoas>=1?'var(--amber)':'var(--red)':'var(--text3)';return `<tr style="${d.day===TODAY?'background:var(--teal-lt);':''}"><td style="font-weight:${d.day===TODAY?700:400}">${month.replace('月','')}/${d.day}</td><td>${d.ev?`<span class="tag tag-teal" style="font-size:9px">${d.ev}</span>`:''}</td><td class="r ${d.prodRoas>=6?'good':d.prodRoas>=4?'':'warn'}">${d.prodRoas?fd(d.prodRoas)+'×':'—'}</td><td class="r" style="color:${sC}">${d.storeRoas?fd(d.storeRoas)+'×':'—'}</td><td class="r">$${fmt((d.prodSpend||0)+(d.storeSpend||0))}</td></tr>`;}).join('');
+  const topDays=filled.filter(d=>d.prodRoas).sort((a,b)=>b.prodRoas-a.prodRoas).slice(0,3);
+  const lowDays=filled.filter(d=>d.prodRoas).sort((a,b)=>a.prodRoas-b.prodRoas).slice(0,2);
+  document.getElementById('ad-monthly-analysis').innerHTML=buildAnalysis(`蝦皮廣告${month}月報`,{
+    ok:[`${month}商品廣告均 ROAS ${fd(prodRoas)}×`,topDays.length?`最佳日：${topDays.map(d=>`${d.day}日 ${fd(d.prodRoas)}×${d.ev?' ('+d.ev+')':''}`).join('、')}`:'',evDays.length?`活動日 ROAS ${fd(evRoas)}× 高於一般日 ${fd(nmRoas)}×，提升 ${fd(evRoas/Math.max(nmRoas,0.01))}×`:''].filter(Boolean),
+    warn:[storeRoas<2?`賣場廣告ROAS僅${fd(storeRoas)}×，整月效益偏低，建議縮減預算至 $1,000-1,500/日`:'',lowDays.length?`低谷日：${lowDays.map(d=>`${d.day}日（${fd(d.prodRoas)}×）`).join('、')}，週末效益系統性偏弱`:''].filter(Boolean),
+    next:[`週${DOW_ZH[6]}和週${DOW_ZH[5]}預算建議降低至平日 80%，集中資源在高效日`,`活動日前一天提高出價 20%，讓系統提前累積學習`,month==='4月'?`剩餘活動重點：4/18（+$11,000）、4/25（+$7,000）、4/27-28（+$3,000）`:''].filter(Boolean),
+  });
+}
+
+function renderAdWeekly(){
+  const apr=adM['4月']||[];
+  const tw=apr.filter(d=>d.day>=9&&d.day<=15&&d.prodSpend>0);
+  const pw=apr.filter(d=>d.day>=1&&d.day<=8&&d.prodSpend>0);
+  const sum=days=>({spend:days.reduce((s,d)=>s+(d.prodSpend||0),0),sales:days.reduce((s,d)=>s+(d.prodSales||0),0),orders:days.reduce((s,d)=>s+(d.prodOrders||0),0)});
+  const twS=sum(tw),pwS=sum(pw);
+  const twR=twS.spend?twS.sales/twS.spend:0,pwR=pwS.spend?pwS.sales/pwS.spend:0;
+  const chgR=twR-pwR,chgS=(twS.sales-pwS.sales)/(pwS.sales||1)*100;
+  document.getElementById('ad-weekly-kpi').innerHTML=`
+    <div class="kpi" style="--kpi-color:var(--gray)"><div class="kpi-lbl">前週（4/1-8）</div><div class="kpi-val">$${fmt(pwS.sales)}</div><div class="kpi-sub">ROAS ${fd(pwR)}× ・花費$${fmt(pwS.spend)}</div></div>
+    <div class="kpi" style="--kpi-color:var(--teal)"><div class="kpi-lbl">本週（4/9-15）</div><div class="kpi-val" style="color:var(--teal)">$${fmt(twS.sales)}</div><div class="kpi-sub">ROAS ${fd(twR)}× ・花費$${fmt(twS.spend)}</div></div>
+    <div class="kpi" style="--kpi-color:${chgR>=0?'var(--green)':'var(--red)'}"><div class="kpi-lbl">週比ROAS</div><div class="kpi-val" style="color:${chgR>=0?'var(--green)':'var(--red)'}">${chgR>=0?'▲':'▼'} ${Math.abs(chgR).toFixed(2)}×</div><div class="kpi-sub">${fd(pwR)}× → ${fd(twR)}×</div></div>
+    <div class="kpi" style="--kpi-color:${chgS>=0?'var(--green)':'var(--red)'}"><div class="kpi-lbl">週比銷售</div><div class="kpi-val" style="color:${chgS>=0?'var(--green)':'var(--red)'}">${chgS>=0?'+':''}${chgS.toFixed(1)}%</div><div class="kpi-sub">$${fmt(pwS.sales)} → $${fmt(twS.sales)}</div></div>`;
+  const all=[...pw,...tw];
+  if(window._cAWR) window._cAWR.destroy();
+  if(all.length) window._cAWR=newChart('c-ad-week-roas','line',{labels:all.map(d=>`4/${d.day}`),datasets:[{data:all.map(d=>d.prodRoas||null),borderColor:'#0D9488',backgroundColor:'rgba(13,148,136,0.08)',borderWidth:2,pointRadius:4,fill:true,tension:0.3,spanGaps:true,label:'ROAS'},{data:[...pw.map(()=>pwR),...tw.map(()=>twR)],borderColor:'#CBD5E1',borderWidth:1.5,borderDash:[4,3],pointRadius:0,fill:false,label:'週均'}]},{y:{min:0,ticks:{callback:v=>v+'×'}}});
+  if(window._cAWB) window._cAWB.destroy();
+  if(all.length) window._cAWB=newChart('c-ad-week-bar','bar',{labels:all.map(d=>`4/${d.day}`),datasets:[{label:'花費',data:all.map(d=>d.prodSpend||0),backgroundColor:all.map(d=>d.day<=8?'rgba(245,158,11,0.55)':'rgba(13,148,136,0.6)'),borderRadius:4,yAxisID:'y'},{type:'line',label:'銷售',data:all.map(d=>d.prodSales||0),borderColor:'#2563EB',borderWidth:2,pointRadius:2,fill:false,yAxisID:'y'}]},{y:{ticks:{callback:v=>'$'+(v/1000).toFixed(0)+'k'}}});
+  document.getElementById('ad-weekly-analysis').innerHTML=buildAnalysis('蝦皮廣告週報',{
+    ok:[twR>=pwR?`本週 ROAS ${fd(twR)}× 優於前週 ${fd(pwR)}×`:'',tw.filter(d=>d.prodRoas>=6).length?`本週高效日（ROAS≥6×）：${tw.filter(d=>d.prodRoas>=6).map(d=>`4/${d.day}(${fd(d.prodRoas)}×)`).join('、')}`:''].filter(Boolean),
+    warn:[chgR<-0.5?`本週 ROAS 較前週下滑 ${Math.abs(chgR).toFixed(2)}×，前週含 4.4 購物節屬正常回落`:'',tw.filter(d=>d.prodRoas<4&&d.prodRoas>0).length>2?`本週 ${tw.filter(d=>d.prodRoas<4&&d.prodRoas>0).length} 天 ROAS < 4×，週四/六弱勢`:''].filter(Boolean),
+    next:[`下週（4/16-22）重點：4/18 會員日預計 ROAS 可達 8×+`,`4/16-17 今明兩天提高主力商品出價 20-25%`,`4/19 週日商城日（歷史均 5.46×），預算建議 $14,000`]
+  });
+}
+
+// ══════════════════════════════════
+// PRODUCTS（蝦皮今日商品廣告）
+// ══════════════════════════════════
+function renderProducts(){
+  if(!todayAll?.length){['boost-tbody','pause-tbody','all-tbody'].forEach(id=>document.getElementById(id).innerHTML='<tr><td colspan="7" style="text-align:center;color:var(--text3);padding:18px">請匯入今日廣告數據</td></tr>');return;}
+  const prod=todayAll.filter(r=>r.adType==='商品廣告').map(r=>({...r,roas:r.spend>0?r.sales/r.spend:0}));
+  const boost=prod.filter(r=>r.roas>=6).sort((a,b)=>b.roas-a.roas);
+  const pause=prod.filter(r=>(!r.conv||r.conv===0)&&r.spend>300).sort((a,b)=>b.spend-a.spend);
+  document.getElementById('boost-tbody').innerHTML=boost.length?boost.map(r=>`<tr><td class="nm">${r.name}</td><td class="r good">${fd(r.roas)}×</td><td class="r">$${fmt(r.spend)}</td><td class="r" style="color:var(--teal)">${r.conv||0}</td></tr>`).join(''):'<tr><td colspan="4" style="text-align:center;color:var(--text3);padding:12px">今日無符合商品</td></tr>';
+  document.getElementById('pause-tbody').innerHTML=pause.length?pause.map(r=>`<tr><td class="nm">${r.name}</td><td class="r bad">${r.roas?fd(r.roas)+'×':'0×'}</td><td class="r">$${fmt(r.spend)}</td><td><span class="tag tag-red">零轉換</span></td></tr>`).join(''):'<tr><td colspan="4" style="text-align:center;color:var(--green);padding:12px">今日無需暫停 ✓</td></tr>';
+  document.getElementById('all-tbody').innerHTML=prod.sort((a,b)=>b.sales-a.sales).map(r=>{const t=r.roas>=8?'tag-teal':r.roas>=5?'tag-green':r.roas>=3?'tag-amber':r.roas>0?'tag-red':'tag-red';const l=r.roas>=8?'強力加碼':r.roas>=5?'維持':r.roas>=3?'觀察':r.roas>0?'降出價':'暫停?';return `<tr><td class="nm">${r.name}</td><td class="r">$${fmt(r.spend)}</td><td class="r" style="color:var(--teal)">$${fmt(r.sales)}</td><td class="r" style="font-weight:700;color:${r.roas>=6?'var(--green)':r.roas>=4?'var(--text)':r.roas>=2?'var(--amber)':'var(--red)'}">${r.roas?fd(r.roas)+'×':'—'}</td><td class="r">${r.conv||0}</td><td class="r" style="color:var(--text3)">${fmt(r.views||0)}</td><td><span class="tag ${t}">${l}</span></td></tr>`;}).join('');
+}
+
+// ══════════════════════════════════
+// 會員數據（年度 / 季度 / 月度）
+// ══════════════════════════════════
+function _memSorted(){return [...memberM].sort((a,b)=>a.month.localeCompare(b.month));}
+function _memLabels(sorted){return sorted.map(m=>m.month.replace('2026-','').replace(/^0/,'')+'月');}
+
+function renderMemberAnnual(){
+  const sorted=_memSorted();
+  const labels=_memLabels(sorted);
+  const latest=sorted[sorted.length-1];
+  const avgAov=sorted.reduce((s,m)=>s+m.aov,0)/sorted.length;
+  const avgAovNm=sorted.filter(m=>m.aovNm).reduce((s,m)=>s+(m.aovNm||0),0)/Math.max(sorted.filter(m=>m.aovNm).length,1);
+  const totalNewM=sorted.reduce((s,m)=>s+m.newM,0);
+
+  document.getElementById('mem-annual-kpi').innerHTML=`
+    <div class="kpi" style="--kpi-color:var(--teal)"><div class="kpi-lbl">累計會員</div><div class="kpi-val" style="color:var(--teal)">${fmt(memberSnap.total)}</div><div class="kpi-sub">活躍 ${fmt(memberSnap.active)}・零消費 ${fmt(memberSnap.zero)}</div></div>
+    <div class="kpi" style="--kpi-color:var(--blue)"><div class="kpi-lbl">年累計新增</div><div class="kpi-val" style="color:var(--blue)">${fmt(totalNewM)}</div><div class="kpi-sub">月均 ${Math.round(totalNewM/sorted.length)} 人</div></div>
+    <div class="kpi" style="--kpi-color:var(--green)"><div class="kpi-lbl">客單價差距</div><div class="kpi-val" style="color:var(--green)">+$${fmt(Math.round(avgAov-avgAovNm))}</div><div class="kpi-sub">會員 $${fmt(Math.round(avgAov))} vs 非會員 $${fmt(Math.round(avgAovNm))}</div></div>
+    <div class="kpi" style="--kpi-color:var(--purple)"><div class="kpi-lbl">可兌換 75點</div><div class="kpi-val" style="color:var(--purple)">${fmt(memberSnap.r75)}</div><div class="kpi-sub">${(memberSnap.r75/memberSnap.total*100).toFixed(1)}% 全體會員</div></div>`;
+
+  if(window._cMG) window._cMG.destroy();
+  window._cMG=newChart('c-mem-growth','line',{labels,datasets:[
+    {label:'累計會員',data:sorted.map(m=>m.total),borderColor:'#0D9488',backgroundColor:'rgba(13,148,136,0.1)',borderWidth:2.5,pointRadius:5,fill:true,tension:0.3,yAxisID:'y'},
+    {label:'新增',data:sorted.map(m=>m.newM),borderColor:'#2563EB',borderWidth:2,pointRadius:4,fill:false,borderDash:[4,3],yAxisID:'y2'},
+  ]},{y:{ticks:{callback:v=>v+'人'}},y2:{position:'right',ticks:{callback:v=>'+'+v+'人'},grid:{display:false}}});
+
+  if(window._cMAov) window._cMAov.destroy();
+  window._cMAov=newChart('c-mem-aov-annual','bar',{labels,datasets:[
+    {label:'會員客單',data:sorted.map(m=>m.aov),backgroundColor:'rgba(13,148,136,0.75)',borderRadius:5},
+    {label:'非會員客單',data:sorted.map(m=>m.aovNm||0),backgroundColor:'rgba(148,163,184,0.5)',borderRadius:5},
+  ]},{y:{ticks:{callback:v=>'$'+v}}});
+
+  if(window._cMPct) window._cMPct.destroy();
+  window._cMPct=newChart('c-mem-pct','bar',{labels,datasets:[
+    {type:'bar',label:'會員銷售額',data:sorted.map(m=>m.sales),backgroundColor:'rgba(13,148,136,0.25)',borderColor:'#0D9488',borderWidth:1,borderRadius:4,yAxisID:'y'},
+    {type:'line',label:'佔比%',data:sorted.map(m=>parseFloat(m.pct)),borderColor:'#2563EB',borderWidth:2.5,pointRadius:5,fill:false,yAxisID:'y2'},
+  ]},{y:{ticks:{callback:v=>'$'+(v/1000).toFixed(0)+'k'}},y2:{position:'right',ticks:{callback:v=>v+'%'},grid:{display:false}}});
+
+  if(window._cMR) window._cMR.destroy();
+  window._cMR=newChart('c-mem-repurchase','line',{labels,datasets:[
+    {label:'會員回購率',data:sorted.map(m=>parseFloat(m.repurchase)||0),borderColor:'#0D9488',borderWidth:2.5,pointRadius:5,fill:false,tension:0.3},
+    {label:'非會員回購率',data:sorted.map(m=>parseFloat(m.repurchaseNm)||0),borderColor:'#CBD5E1',borderWidth:2,borderDash:[4,3],pointRadius:4,fill:false,tension:0.3},
+  ]},{y:{ticks:{callback:v=>v+'%'}}});
+
+  const thisM=now.getMonth()+1,nextM=thisM===12?1:thisM+1;
+  document.getElementById('bday-grid').innerHTML=['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'].map((lbl,i)=>{const m=i+1;return `<div class="bday-c${m===thisM?' this-m':m===nextM?' next-m':''}"><div class="bday-mo">${lbl}${m===thisM?' 本':m===nextM?' 下':''}</div><div class="bday-n">${BDAY[i]}</div></div>`;}).join('');
+  const bigIdx=BDAY.indexOf(Math.max(...BDAY));
+  document.getElementById('bday-action').innerHTML=`<div class="ins ins-teal" style="margin-bottom:14px;"><strong>最大生日月：${['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'][bigIdx]}（${BDAY[bigIdx]} 人）</strong>${bigIdx+1>thisM?`・還有 ${bigIdx+1-thisM} 個月，需提前準備推播`:'・本月！'}，每月1日12:00聊聊推播銅/銀/金卡生日禮。</div>`;
+  document.getElementById('redeem-card').innerHTML=`<div style="padding:7px 0;border-bottom:1px solid var(--border)"><div style="font-size:13px;font-weight:700;color:var(--teal)">${fmt(memberSnap.r75)} 人</div><div style="font-size:11px;color:var(--text2)">75點可兌換剋菌液</div></div><div style="padding:7px 0;border-bottom:1px solid var(--border)"><div style="font-size:13px;font-weight:700;color:var(--blue)">${fmt(memberSnap.r100)} 人</div><div style="font-size:11px;color:var(--text2)">100點可兌換食器清潔皂</div></div><div style="padding:7px 0"><div style="font-size:13px;font-weight:700;color:var(--amber)">${fmt(memberSnap.r130)} 人</div><div style="font-size:11px;color:var(--text2)">130點可兌換洗衣精</div></div><div style="font-size:10px;color:var(--text3);margin-top:8px">快照：${memberSnap.date}</div>`;
+}
+
+function renderMemberQuarter(){
+  const sorted=_memSorted();
+  // Q1=1-3月, Q2=4月
+  const qData=(months)=>{
+    const rows=sorted.filter(m=>months.includes(m.month.slice(5,7)));
+    if(!rows.length) return null;
+    return {
+      newM:rows.reduce((s,r)=>s+r.newM,0),
+      total:rows[rows.length-1]?.total||0,
+      sales:rows.reduce((s,r)=>s+r.sales,0),
+      avgAov:rows.reduce((s,r)=>s+r.aov,0)/rows.length,
+      avgAovNm:rows.filter(r=>r.aovNm).reduce((s,r)=>s+(r.aovNm||0),0)/Math.max(rows.filter(r=>r.aovNm).length,1),
+      avgPct:rows.reduce((s,r)=>s+parseFloat(r.pct||0),0)/rows.length,
+      avgRepurchase:rows.reduce((s,r)=>s+parseFloat(r.repurchase||0),0)/rows.length,
+    };
+  };
+  const q1=qData(['01','02','03']);const q2=qData(['04']);
+  if(!q1){document.getElementById('mem-quarter-kpi').innerHTML='<div class="ins ins-info" style="grid-column:1/-1">請先在匯入頁新增月度會員數據</div>';return;}
+
+  const growthQ1=q1?q1.total-sorted.find(m=>m.month==='2026-01')?.total+q1.newM||q1.newM:0;
+  document.getElementById('mem-quarter-kpi').innerHTML=`
+    <div class="kpi" style="--kpi-color:var(--gray)"><div class="kpi-lbl">Q1 新增會員</div><div class="kpi-val">${fmt(q1.newM)}</div><div class="kpi-sub">Q1 累計 ${fmt(q1.total)}</div></div>
+    <div class="kpi" style="--kpi-color:var(--teal)"><div class="kpi-lbl">Q2 新增（4月）</div><div class="kpi-val" style="color:var(--teal)">${q2?fmt(q2.newM):'—'}</div><div class="kpi-sub">累計 ${q2?fmt(q2.total):'—'}</div></div>
+    <div class="kpi" style="--kpi-color:var(--green)"><div class="kpi-lbl">Q1 會員銷售</div><div class="kpi-val">$${fmt(q1.sales)}</div><div class="kpi-sub">平均占比 ${q1.avgPct.toFixed(1)}%</div></div>
+    <div class="kpi" style="--kpi-color:var(--blue)"><div class="kpi-lbl">Q1 客單差距</div><div class="kpi-val" style="color:var(--blue)">+$${fmt(Math.round(q1.avgAov-q1.avgAovNm))}</div><div class="kpi-sub">回購率 ${q1.avgRepurchase.toFixed(1)}%</div></div>`;
+
+  if(window._cMQN) window._cMQN.destroy();
+  window._cMQN=newChart('c-mem-q-new','bar',{labels:['Q1','Q2（4月）'],datasets:[
+    {label:'新增會員',data:[q1.newM,q2?.newM||0],backgroundColor:['rgba(13,148,136,0.75)','rgba(13,148,136,0.4)'],borderRadius:6},
+  ]},{y:{ticks:{callback:v=>v+'人'}}});
+
+  if(window._cMQA) window._cMQA.destroy();
+  window._cMQA=newChart('c-mem-q-aov','bar',{labels:['Q1','Q2（4月）'],datasets:[
+    {label:'會員客單',data:[q1.avgAov,q2?.avgAov||0],backgroundColor:'rgba(13,148,136,0.75)',borderRadius:5},
+    {label:'非會員客單',data:[q1.avgAovNm,q2?.avgAovNm||0],backgroundColor:'rgba(148,163,184,0.5)',borderRadius:5},
+  ]},{y:{ticks:{callback:v=>'$'+v}}});
+
+  // Quarter table
+  const qs=[{label:'Q1（1-3月）',d:q1},{label:'Q2（4月迄今）',d:q2}];
+  document.getElementById('mem-quarter-tbody').innerHTML=qs.filter(q=>q.d).map(q=>`
+    <tr>
+      <td style="font-weight:700">${q.label}</td>
+      <td class="r">${fmt(q.d.total)}</td>
+      <td class="r">${fmt(q.d.newM)}</td>
+      <td class="r" style="color:var(--teal)">$${fmt(q.d.sales)}</td>
+      <td class="r">$${fmt(Math.round(q.d.avgAov))}</td>
+      <td class="r">${q.d.avgPct.toFixed(1)}%</td>
+      <td class="r">${q.d.avgRepurchase.toFixed(1)}%</td>
+    </tr>`).join('');
+}
+
+function renderMemberMonthly(){
+  const sorted=_memSorted();
+  const labels=_memLabels(sorted);
+  const latest=sorted[sorted.length-1];
+
+  document.getElementById('mem-monthly-kpi').innerHTML=`
+    <div class="kpi" style="--kpi-color:var(--teal)"><div class="kpi-lbl">${latest?.month||''} 累計會員</div><div class="kpi-val" style="color:var(--teal)">${fmt(latest?.total||0)}</div><div class="kpi-sub">較上月 +${fmt(latest?.newM||0)}</div></div>
+    <div class="kpi" style="--kpi-color:var(--blue)"><div class="kpi-lbl">${latest?.month||''} 會員銷售</div><div class="kpi-val">$${fmt(latest?.sales||0)}</div><div class="kpi-sub">占比 ${latest?.pct||'—'}%</div></div>
+    <div class="kpi" style="--kpi-color:var(--green)"><div class="kpi-lbl">會員 vs 非會員客單</div><div class="kpi-val" style="color:var(--green)">$${fmt(latest?.aov||0)}<span style="font-size:12px;color:var(--text3)"> vs $${fmt(latest?.aovNm||0)}</span></div><div class="kpi-sub">差距 +$${fmt((latest?.aov||0)-(latest?.aovNm||0))}</div></div>
+    <div class="kpi" style="--kpi-color:var(--amber)"><div class="kpi-lbl">會員回購率</div><div class="kpi-val" style="color:var(--amber)">${latest?.repurchase||'—'}%</div><div class="kpi-sub">非會員 ${latest?.repurchaseNm||'—'}%</div></div>`;
+
+  if(window._cMAM) window._cMAM.destroy();
+  window._cMAM=newChart('c-mem-aov','bar',{labels,datasets:[
+    {label:'會員客單',data:sorted.map(m=>m.aov),backgroundColor:'rgba(13,148,136,0.75)',borderRadius:5},
+    {label:'非會員客單',data:sorted.map(m=>m.aovNm||0),backgroundColor:'rgba(148,163,184,0.5)',borderRadius:5},
+  ]},{y:{ticks:{callback:v=>'$'+v}}});
+
+  if(window._cMMN) window._cMMN.destroy();
+  window._cMMN=newChart('c-mem-monthly-new','bar',{labels,datasets:[
+    {label:'新增會員',data:sorted.map(m=>m.newM),backgroundColor:'rgba(37,99,235,0.65)',borderRadius:5},
+  ]},{y:{ticks:{callback:v=>v+'人'}}});
+
+  document.getElementById('mem-monthly-tbody').innerHTML=sorted.map(m=>`
+    <tr>
+      <td style="font-weight:700">${m.month}</td>
+      <td class="r">${fmt(m.total)}</td>
+      <td class="r" style="color:var(--blue)">+${fmt(m.newM)}</td>
+      <td class="r" style="color:var(--teal)">$${fmt(m.sales)}</td>
+      <td class="r">$${fmt(m.aov)}</td>
+      <td class="r">${m.aovNm?'$'+fmt(m.aovNm):'—'}</td>
+      <td class="r">${m.pct}%</td>
+      <td class="r">${m.repurchase}%</td>
+    </tr>`).join('');
+}
+
+// ══════════════════════════════════
+// 聊聊廣播
+// ══════════════════════════════════
+let bcM=ld('dc5-bc',[
+  // 預載已知廣播數據（從 Excel 解析）
+  {date:'2026-04-01',name:'4月開門見喜',recipients:1233,opened:917,clicked:118,blocked:5,orders:10,sales:10808,buyers:9,openRate:74.37,clickRate:12.87,cvr:7.63},
+  {date:'2026-04-04',name:'4.4購物節特別',recipients:98,opened:63,clicked:19,blocked:1,orders:5,sales:6537,buyers:5,openRate:64.29,clickRate:30.16,cvr:26.32},
+  {date:'2026-04-08',name:'週三好購日',recipients:1390,opened:892,clicked:53,blocked:3,orders:3,sales:2275,buyers:3,openRate:64.17,clickRate:5.94,cvr:5.66},
+  {date:'2026-04-16',name:'18會員日前置',recipients:1407,opened:376,clicked:25,blocked:4,orders:1,sales:840,buyers:1,openRate:26.72,clickRate:6.65,cvr:4.00},
+]);
+let bcNames=ld('dc5-bc-names',{});
+
+function renderBroadcast(){
+  const data=bcM.filter(b=>b.recipients>0);
+  if(!data.length){document.getElementById('bc-tbody').innerHTML='<tr><td colspan="9" style="text-align:center;color:var(--text3);padding:20px;">尚無廣播數據，請至匯入頁上傳廣播 Excel</td></tr>';return;}
+
+  const totalSales=data.reduce((s,b)=>s+b.sales,0);
+  const totalOrders=data.reduce((s,b)=>s+b.orders,0);
+  const avgOpen=data.reduce((s,b)=>s+b.openRate,0)/data.length;
+  const avgCvr=data.reduce((s,b)=>s+b.cvr,0)/data.length;
+  const bestOpen=data.reduce((a,b)=>a.openRate>b.openRate?a:b);
+
+  document.getElementById('bc-kpi').innerHTML=`
+    <div class="kpi" style="--kpi-color:var(--teal)"><div class="kpi-lbl">廣播次數</div><div class="kpi-val" style="color:var(--teal)">${data.length}</div><div class="kpi-sub">有數據廣播</div></div>
+    <div class="kpi" style="--kpi-color:var(--green)"><div class="kpi-lbl">平均開信率</div><div class="kpi-val" style="color:var(--green)">${avgOpen.toFixed(1)}%</div><div class="kpi-sub">最高 ${bestOpen.openRate.toFixed(1)}%（${bestOpen.date.slice(5)}）</div></div>
+    <div class="kpi" style="--kpi-color:var(--amber)"><div class="kpi-lbl">廣播總銷售</div><div class="kpi-val" style="color:var(--amber)">$${fmt(totalSales)}</div><div class="kpi-sub">總訂單 ${totalOrders} 筆</div></div>
+    <div class="kpi" style="--kpi-color:var(--blue)"><div class="kpi-lbl">平均轉換率</div><div class="kpi-val" style="color:var(--blue)">${avgCvr.toFixed(1)}%</div><div class="kpi-sub">開信→下單</div></div>`;
+
+  if(window._cBCO) window._cBCO.destroy();
+  window._cBCO=newChart('c-bc-open','bar',{labels:data.map(b=>b.date.slice(5)),datasets:[
+    {label:'開信率',data:data.map(b=>b.openRate),backgroundColor:data.map(b=>b.openRate>=60?'rgba(5,150,105,0.75)':b.openRate>=40?'rgba(217,119,6,0.65)':'rgba(220,38,38,0.6)'),borderRadius:5},
+    {type:'line',label:'轉換率',data:data.map(b=>b.cvr),borderColor:'#2563EB',borderWidth:2,pointRadius:5,fill:false,yAxisID:'y2'},
+  ]},{y:{ticks:{callback:v=>v+'%'}},y2:{position:'right',ticks:{callback:v=>v+'%'},grid:{display:false}}});
+
+  if(window._cBCS) window._cBCS.destroy();
+  window._cBCS=newChart('c-bc-sales','bar',{labels:data.map(b=>b.date.slice(5)),datasets:[
+    {label:'銷售額',data:data.map(b=>b.sales),backgroundColor:'rgba(13,148,136,0.7)',borderRadius:5},
+    {type:'line',label:'訂單數',data:data.map(b=>b.orders),borderColor:'#D97706',borderWidth:2,pointRadius:5,fill:false,yAxisID:'y2'},
+  ]},{y:{ticks:{callback:v=>'$'+(v/1000).toFixed(0)+'k'}},y2:{position:'right',ticks:{callback:v=>v+'筆'},grid:{display:false}}});
+
+  document.getElementById('bc-tbody').innerHTML=data.map(b=>{
+    const openCol=b.openRate>=60?'good':b.openRate>=40?'warn':'bad';
+    const cvrCol=b.cvr>=15?'good':b.cvr>=5?'warn':'bad';
+    return `<tr>
+      <td style="font-weight:700">${b.date}</td>
+      <td>${b.name||bcNames[b.date]||'<span style="color:var(--text3)">未命名</span>'}</td>
+      <td class="r">${fmt(b.recipients)}</td>
+      <td class="r ${openCol}">${b.openRate.toFixed(1)}%</td>
+      <td class="r">${b.clickRate.toFixed(1)}%</td>
+      <td class="r ${cvrCol}">${b.cvr.toFixed(1)}%</td>
+      <td class="r">${b.orders}</td>
+      <td class="r" style="color:var(--teal)">$${fmt(b.sales)}</td>
+      <td class="r">${b.buyers}</td>
+    </tr>`;
+  }).join('');
+
+  // 分析
+  const firstB=data[0],lastB=data[data.length-1];
+  document.getElementById('bc-analysis').innerHTML=buildAnalysis('聊聊廣播成效',{
+    ok:[
+      `4/1 廣播開信率最高（${data.find(b=>b.date==='2026-04-01')?.openRate.toFixed(1)}%），月初寄出效果最佳`,
+      `4/4 購物節廣播轉換率 26.3%，小名單精準廣播（98人）ROI 最高，銷售 $6,537`,
+      `平均開信率 ${avgOpen.toFixed(1)}%，優於蝦皮聊聊廣播業界均值 30-40%`,
+    ].filter(Boolean),
+    warn:[
+      `4/16 廣播開信率驟降至 26.7%，主因發送時間（可能在非高峰時段）或主題吸引力不足`,
+      `4/8 廣播銷售最低（$2,275），轉換率 5.7%，訊息內容可再優化`,
+      `廣播名單規模不穩定（98-1,407人），需確認每次廣播的篩選條件`,
+    ].filter(Boolean),
+    next:[
+      `建議廣播時間：週二/週三早上 10-11 點 or 晚上 20-21 點，開信率通常較高`,
+      `4/18 會員日可寄出「點數即將到期」或「限定優惠」廣播，預期開信率 60%+`,
+      `小名單精準廣播（針對快到期點數、特定品類買家）比全員廣播轉換率高 3-5×`,
+      `每次廣播後記錄廣播名稱，方便追蹤哪種主題成效最佳`,
+    ],
+  });
+
+  // 廣播名稱列表
+  renderBcNames();
+}
+
+function renderBcNames(){
+  const el=document.getElementById('bc-names-list');if(!el)return;
+  el.innerHTML=bcM.filter(b=>b.recipients>0).map(b=>`
+    <div style="display:flex;align-items:center;gap:6px;">
+      <span style="font-size:10px;color:var(--text3);min-width:55px;">${b.date.slice(5)}</span>
+      <input value="${b.name||bcNames[b.date]||''}" placeholder="輸入廣播名稱"
+        style="flex:1;height:28px;border:1px solid var(--border);border-radius:5px;padding:0 7px;font-size:11px;font-family:inherit;"
+        onchange="bcNames['${b.date}']=this.value;sv('dc5-bc-names',bcNames);">
+    </div>`).join('');
+}
+function addBcName(){renderBcNames();}
+
+// ══════════════════════════════════
+// AI 行銷顧問
+// ══════════════════════════════════
+const ADVISOR_SYSTEM=`你是淨淨 Clean Clean 品牌的專屬 AI 行銷顧問。
+
+【品牌背景】
+淨淨 Clean Clean 是台灣清潔保養品牌，主力商品：
+- 真濃縮洗衣精（極致濃縮、植萃安心、德國認證、按壓方便）
+- 剋菌液 300ml（家事皂原料、可調製各種清潔用品）
+- 食器清潔皂（食器/蔬果清潔、植物來源）
+- 洗浴慕斯（德國敏感肌認證、溫和保濕、適合醫美術後）
+- 護手霜系列
+
+【核心客群】
+注重生活品質的年輕媽媽（25-40歲）、敏感肌族群、注重居家清潔衛生者
+
+【行銷策略地圖核心工具】
+1. 漏斗分級：冷→溫→熱→熟→團→鐵→野生代言人
+2. 行銷四有：有哏（吸睛）、有關（需求）、有感（場景價值）、有想要（降低障礙）
+3. 廣告模型：AIDA漏斗、痛點PAS、價值FABE
+4. 需求挖掘：需求6問、馬斯洛七情（生理/安全/社交/尊重/求知/美好/自我實現）
+5. 定位工具：定位六把刀（切品類/差異/痛點/錨點/新舊/價格）、高熵+六種風
+6. 信任元素：成功案例/行業標竿/專家推薦/試用/SEO-AIO
+7. 十大障礙：沒看懂/沒法選/沒預算/沒興趣/沒人推/不用換/不信你/不專業/不高級/不合適
+8. 複購推薦：關鍵五問、十個值了、4種互動（財務/社交/客製化/結構性）
+9. 品牌9目標：買我產品・傳我美名・留我信物 / 能招喚・能漲價・能回購
+
+【回答風格】
+- 回答請用繁體中文
+- 具體可執行，直接給出文案/框架/步驟
+- 結合淨淨的產品和客群，不要泛泛而論
+- 盡量用條列 + 實例說明`;
+
+let advisorHistory=[];
+
+async function sendAdvisor(){
+  const input=document.getElementById('advisor-input');
+  const text=input.value.trim();
+  if(!text||window._advisorLoading) return;
+  input.value='';
+  appendMsg(text,'user');
+  window._advisorLoading=true;
+  const loadDiv=appendMsg('思考中…','assistant',true);
+
+  advisorHistory.push({role:'user',content:text});
+
+  try{
+    const res=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        model:'claude-sonnet-4-20250514',
+        max_tokens:1000,
+        system:ADVISOR_SYSTEM,
+        messages:advisorHistory.slice(-8),
+      })
+    });
+    const data=await res.json();
+    const reply=data.content?.[0]?.text||'抱歉，發生錯誤，請再試一次。';
+    advisorHistory.push({role:'assistant',content:reply});
+    loadDiv.innerHTML=formatAdvisorMsg(reply);
+  }catch(e){
+    loadDiv.innerHTML='<span style="color:var(--red)">連線失敗，請再試一次</span>';
+  }
+  window._advisorLoading=false;
+
+  const msgs=document.getElementById('advisor-msgs');
+  msgs.scrollTop=msgs.scrollHeight;
+}
+
+function appendMsg(text,role,loading=false){
+  const msgs=document.getElementById('advisor-msgs');
+  const div=document.createElement('div');
+  div.style.cssText=role==='user'
+    ?'align-self:flex-end;max-width:80%;'
+    :'align-self:flex-start;max-width:88%;';
+  const bubble=document.createElement('div');
+  bubble.style.cssText=role==='user'
+    ?'background:var(--teal);color:#fff;border-radius:12px 12px 0 12px;padding:10px 13px;font-size:13px;line-height:1.6;'
+    :'background:var(--card);border:1px solid var(--border);border-radius:0 12px 12px 12px;padding:12px 14px;font-size:13px;line-height:1.7;box-shadow:var(--shadow);';
+  bubble.innerHTML=loading?`<span style="color:var(--text3)">${text}</span>`:
+    role==='user'?text.replace(/\n/g,'<br>'):formatAdvisorMsg(text);
+  div.appendChild(bubble);
+  msgs.appendChild(div);
+  msgs.scrollTop=msgs.scrollHeight;
+  return bubble;
+}
+
+function formatAdvisorMsg(text){
+  return text
+    .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+    .replace(/`(.+?)`/g,'<code style="background:var(--gray-lt);padding:1px 4px;border-radius:3px;font-family:monospace;">$1</code>')
+    .replace(/^###\s(.+)$/gm,'<div style="font-weight:700;margin:8px 0 4px;color:var(--teal);">$1</div>')
+    .replace(/^##\s(.+)$/gm,'<div style="font-weight:700;font-size:14px;margin:8px 0 4px;">$1</div>')
+    .replace(/^[-•]\s(.+)$/gm,'<div style="padding-left:12px;">• $1</div>')
+    .replace(/^\d+\.\s(.+)$/gm,'<div style="padding-left:12px;">$&</div>')
+    .replace(/\n\n/g,'<br><br>')
+    .replace(/\n/g,'<br>');
+}
+
+function fillAdvisor(text){
+  document.getElementById('advisor-input').value=text;
+  document.getElementById('advisor-input').focus();
+}
+
+document.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&!e.shiftKey&&document.activeElement===document.getElementById('advisor-input')){
+    e.preventDefault();sendAdvisor();
+  }
+});
+
+// ══════════════════════════════════
+// CHART HELPER
+// ══════════════════════════════════
+function newChart(id,type,data,scalesOpt={}){
+  const el=document.getElementById(id);if(!el)return null;
+  const defaultScales={y:{ticks:{font:{size:10},color:'#94A3B8'},grid:{color:'rgba(0,0,0,0.04)'}},x:{ticks:{font:{size:10},color:'#94A3B8',autoSkip:true,maxTicksLimit:15},grid:{display:false}}};
+  const scales=Object.assign({},defaultScales,scalesOpt);
+  Object.keys(scalesOpt).forEach(k=>{if(scales[k]) scales[k]=Object.assign({},defaultScales[k]||{},scalesOpt[k]);});
+  return new Chart(el,{type,data,options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{font:{size:11},boxWidth:9,padding:10}},tooltip:{mode:'index',intersect:false,callbacks:{label:c=>c.dataset.label+': $'+fmt(c.parsed.y)}}},scales}});
+}
+
+function buildAnalysis(title,{ok=[],warn=[],next=[]}){
+  const items=[
+    ...ok.map(t=>`<div class="ab-item"><div class="ab-dot" style="background:var(--green)"></div><div class="ab-text"><strong style="color:var(--green)">✓ 表現良好：</strong>${t}</div></div>`),
+    ...warn.map(t=>`<div class="ab-item"><div class="ab-dot" style="background:var(--amber)"></div><div class="ab-text"><strong style="color:var(--amber)">⚠ 問題發現：</strong>${t}</div></div>`),
+    ...next.map(t=>`<div class="ab-item"><div class="ab-dot" style="background:var(--blue)"></div><div class="ab-text"><strong style="color:var(--blue)">→ 優化建議：</strong>${t}</div></div>`),
+  ];
+  return `<div class="analysis-box"><div class="ab-ttl">🤖 ${title}分析</div><div class="ab-items">${items.join('')}</div></div>`;
+}
+
+// ══════════════════════════════════
+// FILE IMPORT
+// ══════════════════════════════════
+function hD(e,t){e.preventDefault();const f=e.dataTransfer.files[0];if(f)pFile(f,t);}
+function hF(e,t){const f=e.target.files[0];if(f)pFile(f,t);}
+function setSt(t,msg,ok){const el=document.getElementById('st-'+t);if(el){el.textContent=msg;el.style.color=ok?'var(--green)':'var(--red)';}}
+
+function pFile(file,type){
+  setSt(type,'解析中…','');
+  const r=new FileReader();
+
+  if(type==='ad'){
+    r.onload=e=>{try{
+      const wb=XLSX.read(new Uint8Array(e.target.result),{type:'uint8'});
+      ['3月','4月'].forEach(sh=>{
+        const ws=wb.Sheets[sh];if(!ws)return;
+        const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:null});
+        const data=[];
+        for(let i=6;i<rows.length;i++){
+          const row=rows[i];const dv=sh==='4月'?row[2]:row[1];if(!dv)continue;
+          const d=typeof dv==='number'?new Date((dv-25569)*86400000):new Date(dv);
+          if(isNaN(d.getTime()))continue;
+          const pi=sh==='4月'?3:2,sli=sh==='4月'?4:3,oi=sh==='4月'?5:4,ri=sh==='4月'?8:7;
+          const ssi=sh==='4月'?13:11,ssli=sh==='4月'?14:12,sri=sh==='4月'?17:16;
+          const pr=parseFloat(row[ri])||null,sr=parseFloat(row[sri])||null;
+          data.push({day:d.getDate(),ev:row[0]||'',prodSpend:parseFloat(row[pi])||0,prodSales:parseFloat(row[sli])||0,prodOrders:parseFloat(row[oi])||0,prodRoas:pr&&pr>0?pr:null,storeSpend:parseFloat(row[ssi])||0,storeSales:parseFloat(row[ssli])||0,storeRoas:sr&&sr>0?sr:null});
+        }
+        adM[sh]=data;
+      });
+      sv(K.ad,adM);
+      setSt('ad',`✓ 3月 ${adM['3月']?.length||0}天・4月 ${adM['4月']?.length||0}天`,true);
+    }catch(err){setSt('ad','❌ '+err.message,false);}};
+    r.readAsArrayBuffer(file);
+  }
+
+  else if(type==='overall'||type==='store'){
+    r.onload=e=>{try{
+      const lines=e.target.result.split('\n');let hi=-1;
+      for(let i=0;i<Math.min(lines.length,15);i++){if(lines[i].includes('廣告名稱')&&lines[i].includes('花費')){hi=i;break;}}
+      if(hi<0) throw new Error('找不到標頭行');
+      const hds=lines[hi].split(',').map(h=>h.trim().replace(/"/g,''));
+      const ix=k=>hds.indexOf(k);
+      const res=[];
+      for(let i=hi+1;i<lines.length;i++){
+        const cols=lines[i].split(',');if(cols.length<5)continue;
+        const name=cols[ix('廣告名稱')]?.replace(/"/g,'').trim()||'';if(!name)continue;
+        let sn=name;if(name.includes('】'))sn=name.split('】')[1].substring(0,18).trim();
+        const sp=parseFloat(cols[ix('花費')])||0,sl=parseFloat(cols[ix('銷售金額')])||0;
+        res.push({name:sn,adType:cols[ix('廣告類型')]?.replace(/"/g,'').trim()||'',spend:sp,sales:sl,conv:parseFloat(cols[ix('轉換數')])||0,roas:sp?sl/sp:0,views:parseFloat(cols[ix('瀏覽數')])||0});
+      }
+      if(type==='overall'){todayAll=res;sv(K.all,todayAll);setSt('overall',`✓ ${res.length} 筆廣告數據`,true);}
+      else{todayStore=res;sv(K.store,todayStore);setSt('store',`✓ 賣場廣告 ${res.length} 組`,true);}
+      updateStatus(true);
+    }catch(err){setSt(type,'❌ '+err.message,false);}};
+    r.readAsText(file,'UTF-8');
+  }
+
+  else if(type==='kw'){
+    r.onload=e=>{try{
+      const lines=e.target.result.split('\n');let hi=-1;
+      for(let i=0;i<15;i++){if(lines[i]?.includes('關鍵字')&&lines[i].includes('花費')){hi=i;break;}}
+      if(hi<0) throw new Error('找不到標頭行');
+      const hds=lines[hi].split(',').map(h=>h.trim().replace(/"/g,''));
+      const ki=hds.indexOf('關鍵字'),ti=hds.indexOf('搜尋關鍵字'),si=hds.indexOf('花費'),li=hds.indexOf('銷售金額'),ci=hds.indexOf('轉換數');
+      const res=[];
+      for(let i=hi+1;i<lines.length;i++){
+        const cols=lines[i].split(',');if(cols.length<5)continue;
+        const kw=cols[ki]?.replace(/"/g,'').trim()||'';if(!kw)continue;
+        const sp=parseFloat(cols[si])||0,sl=parseFloat(cols[li])||0;
+        res.push({keyword:kw,searchTerm:cols[ti]?.replace(/"/g,'').trim()||'',spend:sp,sales:sl,conv:parseFloat(cols[ci])||0,roas:sp?sl/sp:0});
+      }
+      todayKw=res;sv(K.kw,todayKw);setSt('kw',`✓ ${res.length} 個關鍵字`,true);
+    }catch(err){setSt('kw','❌ '+err.message,false);}};
+    r.readAsText(file,'UTF-8');
+  }
+
+  else if(type==='bc'){
+    r.onload=e=>{try{
+      const wb=XLSX.read(new Uint8Array(e.target.result),{type:'uint8'});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:null});
+      const newData=[];
+      for(let i=1;i<rows.length;i++){
+        const row=rows[i];
+        const dateVal=row[0];if(!dateVal)continue;
+        const d=typeof dateVal==='number'?new Date((dateVal-25569)*86400000):new Date(String(dateVal));
+        if(isNaN(d.getTime()))continue;
+        const recipients=parseFloat(row[1])||0;
+        if(recipients===0)continue;
+        const openRate=parseFloat(String(row[8]||'0').replace('%',''));
+        const clickRate=parseFloat(String(row[9]||'0').replace('%',''));
+        const cvr=parseFloat(String(row[10]||'0').replace('%',''));
+        const dateStr=d.toISOString().slice(0,10);
+        newData.push({date:dateStr,name:bcNames[dateStr]||'',recipients,opened:parseFloat(row[2])||0,clicked:parseFloat(row[3])||0,blocked:parseFloat(row[4])||0,orders:parseFloat(row[5])||0,sales:parseFloat(row[6])||0,buyers:parseFloat(row[7])||0,openRate,clickRate,cvr});
+      }
+      if(!newData.length) throw new Error('找不到有效廣播數據');
+      // 合併：以 date 為 key，新資料優先
+      const merged={};
+      [...bcM,...newData].forEach(b=>{merged[b.date]=Object.assign(merged[b.date]||{},b);});
+      bcM=Object.values(merged).sort((a,b)=>a.date.localeCompare(b.date));
+      sv('dc5-bc',bcM);
+      setSt('bc',`✓ 載入 ${newData.length} 筆廣播數據`,true);
+    }catch(err){setSt('bc','❌ '+err.message,false);}};
+    r.readAsArrayBuffer(file);
+  }
+}
+
+function clearToday(){
+  if(!confirm('確定清除今日廣告數據？'))return;
+  todayAll=null;todayStore=null;todayKw=null;
+  sv(K.all,null);sv(K.store,null);sv(K.kw,null);
+  ['overall','store','kw'].forEach(t=>setSt(t,'已清除',''));
+  updateStatus(false);
+}
+
+function updateStatus(ok){
+  const t=new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'});
+  const pill=document.getElementById('top-pill'),sb=document.getElementById('sb-status');
+  if(ok){pill.className='spill sp-ok';pill.textContent=`已更新 ${t}`;sb.textContent=`已更新 ${t}`;sb.style.color='var(--teal)';}
+  else{pill.className='spill sp-warn';pill.textContent='尚未匯入';sb.textContent='尚未匯入';sb.style.color='var(--text3)';}
+}
+
+function saveMonth(){
+  const m={month:document.getElementById('fm').value.trim(),sales:parseFloat(document.getElementById('fs').value)||0,pct:parseFloat(document.getElementById('fp').value)||0,aov:parseFloat(document.getElementById('fa').value)||0,aovNm:parseFloat(document.getElementById('fan').value)||0,repurchase:parseFloat(document.getElementById('fr').value)||0,repurchaseNm:parseFloat(document.getElementById('frn').value)||0,newM:parseInt(document.getElementById('fn').value)||0,total:parseInt(document.getElementById('ft').value)||0};
+  if(!m.month){alert('請填入月份');return;}
+  const idx=memberM.findIndex(x=>x.month===m.month);
+  if(idx>=0)memberM[idx]=m;else memberM.push(m);
+  sv(K.mM,memberM);
+  const msg=document.getElementById('smsg');msg.textContent=m.month+' 已儲存 ✓';setTimeout(()=>msg.textContent='',2500);
+  ['fm','fs','fp','fa','fan','fr','frn','fn','ft'].forEach(id=>document.getElementById(id).value='');
+}
+
+// ══════════════════════════════════
+// INIT
+// ══════════════════════════════════
+document.getElementById('pg-title').textContent='本週總覽';
+document.getElementById('pg-sub').textContent=now.toLocaleDateString('zh-TW',{year:'numeric',month:'long',day:'numeric',weekday:'long'});
+if(todayAll?.length) updateStatus(true);
+renderOverview();
+</script>
+</body>
+</html>
